@@ -55,6 +55,7 @@ export function itemTitle(it: Pick<AuctionItem, "name" | "number" | "finish" | "
  * Número do WhatsApp exatamente como a pessoa está no grupo (com ou sem o 9 extra).
  * Guardamos o telefone sem o 9; se o WhatsApp dela usa o 9, mandar sem ele faz a mensagem não chegar.
  */
+export let lastChatTrace: Record<string, string> = {};
 export async function privateChat(phone: string) {
   const trace: Record<string, string> = { guardado: phone };
   let chosen = "";
@@ -74,6 +75,7 @@ export async function privateChat(phone: string) {
   }
   if (!chosen) chosen = waNumber(phone);
   trace.usado = chosen;
+  lastChatTrace = trace;
   await log("envio-privado", trace);
   return chosen;
 }
@@ -409,7 +411,8 @@ export async function sendInvoice(invoiceId: string) {
   const sent = await sendText(chat, msg + (await payAllNote(inv.phone).catch(() => "")));
   await log("invoice-enviado", { invoice: inv.code, para: chat, resposta: sent });
   await db.invoice.update({ where: { id: inv.id }, data: { sentAt: new Date() } });
-  return chat;
+  const t = lastChatTrace;
+  return `${chat}\n\nDetalhes: salvo ${t.guardado ?? "?"} · no grupo: ${t.grupo ?? "-"} · WhatsApp: ${t.whatsapp ?? "-"} · id da mensagem: ${sent || "(nenhum)"}`;
 }
 
 /** Agendador (a cada minuto): abre e encerra leilões no horário. */
