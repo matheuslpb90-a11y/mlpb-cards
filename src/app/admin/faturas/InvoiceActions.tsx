@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { invoiceCommandAction } from "../leiloes/actions";
 
-export function InvoiceActions({ id, code, status }: { id: string; code: number; status: string }) {
+export function InvoiceActions({ id, code, status, token = "" }: { id: string; code: number; status: string; token?: string }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   const run = (cmd: "reenviar" | "pago" | "cancelar" | "juntar", ask: string) => {
@@ -20,6 +20,13 @@ export function InvoiceActions({ id, code, status }: { id: string; code: number;
   return (
     <div className="flex gap-1">
       <a href={`/fatura/${code}`} target="_blank" className={b}>Ver</a>
+      {status === "PENDENTE" && (
+        <button type="button" className={b} title="Copia o link de pagamento para mandar manualmente no WhatsApp"
+          onClick={async () => {
+            const url = `${location.origin}/fatura/${code}${token ? `?t=${token}` : ""}`;
+            try { await navigator.clipboard.writeText(url); alert("📋 Link copiado! Cole na conversa com o cliente."); } catch { prompt("Copie o link:", url); }
+          }}>📋 Copiar link</button>
+      )}
       {status === "PENDENTE" && <button disabled={pending} className={b} onClick={() => run("reenviar", "Reenviar a cobrança no WhatsApp?")}>📲 Reenviar</button>}
       {status === "PENDENTE" && <button disabled={pending} className={b} title="Manda ao cliente um link para pagar todos os invoices em aberto de uma vez" onClick={() => run("juntar", "Enviar ao cliente o link para pagar TODOS os invoices em aberto dele de uma vez?")}>🧾 Pagar tudo</button>}
       {status === "PENDENTE" && <button disabled={pending} className={b} onClick={() => run("pago", "Marcar como pago manualmente?")}>✔ Pago</button>}

@@ -40,7 +40,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               <span className={`rounded px-2 py-1 text-xs font-bold ${inv.status === "PAGO" ? "bg-green-950/60 text-green-300" : late ? "bg-red-950/60 text-red-300" : inv.status === "CANCELADO" ? "bg-slate-100 text-slate-500" : "bg-amber-950/50 text-amber-300"}`}>
                 {inv.status === "PAGO" ? "Pago" : late ? "Vencido" : inv.status === "CANCELADO" ? "Cancelado" : "Pendente"}
               </span>
-              <InvoiceActions id={inv.id} code={inv.code} status={inv.status} />
+              <InvoiceActions id={inv.id} code={inv.code} status={inv.status} token={inv.token} />
             </div>
           );
         })}
