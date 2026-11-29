@@ -44,6 +44,19 @@ const sentId = (r: Sent) => r?.message?.id ?? r?.id ?? "";
 /** Destinatário: grupo "...@g.us" como está; telefone só com dígitos. */
 const to = (p: string) => (p.includes("@") ? p : p.replace(/\D/g, ""));
 
+/** Id de uma conversa privada que JÁ existe no WhatsApp da loja com esse número (com ou sem o 9). */
+export async function whapiExistingChat(phoneKeyOf: (p: string) => string, phone: string): Promise<string> {
+  const key = phoneKeyOf(phone);
+  for (let offset = 0; offset < 2000; offset += 500) {
+    const r = await whapiCall<{ chats?: { id?: string }[] }>(`chats?count=500&offset=${offset}`);
+    const chats = r.chats ?? [];
+    const hit = chats.find((c) => String(c.id ?? "").endsWith("@s.whatsapp.net") && phoneKeyOf(String(c.id).replace(/@.*/, "")) === key);
+    if (hit?.id) return String(hit.id).replace(/@.*/, "");
+    if (chats.length < 500) break;
+  }
+  return "";
+}
+
 /** Confere no WhatsApp qual forma do número existe (com ou sem o 9) e devolve o id certo. */
 export async function whapiWaId(phone: string): Promise<string> {
   const d = phone.replace(/\D/g, "");

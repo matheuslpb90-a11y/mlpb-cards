@@ -59,20 +59,14 @@ export let lastChatTrace: Record<string, string> = {};
 export async function privateChat(phone: string) {
   const trace: Record<string, string> = { guardado: phone };
   let chosen = "";
-  try {
-    const info = await import("./moderation").then(async (m) => m.groupInfo(await groupId()));
-    const p = info.participants.find((x) => phoneKey(x.phone) === phoneKey(phone));
-    trace.grupo = p?.phone ?? "(não achou no grupo)";
-    if (p?.phone && /^\d{12,13}$/.test(p.phone)) chosen = p.phone;
-  } catch (e) {
-    trace.grupo = `erro: ${String(e).slice(0, 120)}`;
-  }
-  if (!chosen && whapiEnabled()) {
-    const { whapiWaId } = await import("./whapi");
-    const id = await whapiWaId(phone).catch((e) => `erro: ${String(e).slice(0, 120)}`);
-    trace.whatsapp = id || "(sem resposta)";
+  // 1) conversa que já existe com essa pessoa no WhatsApp da loja (é o número exato que funciona)
+  if (whapiEnabled()) {
+    const { whapiExistingChat } = await import("./whapi");
+    const id = await whapiExistingChat(phoneKey, phone).catch((e) => `erro: ${String(e).slice(0, 120)}`);
+    trace.conversa = id || "(nenhuma conversa)";
     if (/^\d{12,13}$/.test(id)) chosen = id;
   }
+  // 2) regra do WhatsApp para celulares do Brasil (DDD 11-28 com o 9, demais sem)
   if (!chosen) chosen = waNumber(phone);
   trace.usado = chosen;
   lastChatTrace = trace;
@@ -412,7 +406,7 @@ export async function sendInvoice(invoiceId: string) {
   await log("invoice-enviado", { invoice: inv.code, para: chat, resposta: sent });
   await db.invoice.update({ where: { id: inv.id }, data: { sentAt: new Date() } });
   const t = lastChatTrace;
-  return `${chat}\n\nDetalhes: salvo ${t.guardado ?? "?"} · no grupo: ${t.grupo ?? "-"} · WhatsApp: ${t.whatsapp ?? "-"} · id da mensagem: ${sent || "(nenhum)"}`;
+  return `${chat}\n\nDetalhes: salvo ${t.guardado ?? "?"} · conversa: ${t.conversa ?? "-"} · id da mensagem: ${sent || "(nenhum)"}`;
 }
 
 /** Agendador (a cada minuto): abre e encerra leilões no horário. */
