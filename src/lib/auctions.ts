@@ -56,19 +56,26 @@ export function itemTitle(it: Pick<AuctionItem, "name" | "number" | "finish" | "
  * Guardamos o telefone sem o 9; se o WhatsApp dela usa o 9, mandar sem ele faz a mensagem não chegar.
  */
 export async function privateChat(phone: string) {
+  const trace: Record<string, string> = { guardado: phone };
+  let chosen = "";
   try {
     const info = await import("./moderation").then(async (m) => m.groupInfo(await groupId()));
     const p = info.participants.find((x) => phoneKey(x.phone) === phoneKey(phone));
-    if (p?.phone) return p.phone;
-  } catch {
-    /* sem grupo: tenta pela checagem do WhatsApp */
+    trace.grupo = p?.phone ?? "(não achou no grupo)";
+    if (p?.phone && /^\d{12,13}$/.test(p.phone)) chosen = p.phone;
+  } catch (e) {
+    trace.grupo = `erro: ${String(e).slice(0, 120)}`;
   }
-  if (whapiEnabled()) {
+  if (!chosen && whapiEnabled()) {
     const { whapiWaId } = await import("./whapi");
-    const id = await whapiWaId(phone).catch(() => "");
-    if (id) return id;
+    const id = await whapiWaId(phone).catch((e) => `erro: ${String(e).slice(0, 120)}`);
+    trace.whatsapp = id || "(sem resposta)";
+    if (/^\d{12,13}$/.test(id)) chosen = id;
   }
-  return waNumber(phone);
+  if (!chosen) chosen = waNumber(phone);
+  trace.usado = chosen;
+  await log("envio-privado", trace);
+  return chosen;
 }
 
 /** Abre o leilão: posta a abertura, o spoiler de cada lote e uma enquete por carta. */
@@ -399,7 +406,8 @@ export async function sendInvoice(invoiceId: string) {
   ].join("\n");
   const { payAllNote } = await import("./paygroups");
   const chat = await privateChat(inv.phone);
-  await sendText(chat, msg + (await payAllNote(inv.phone).catch(() => "")));
+  const sent = await sendText(chat, msg + (await payAllNote(inv.phone).catch(() => "")));
+  await log("invoice-enviado", { invoice: inv.code, para: chat, resposta: sent });
   await db.invoice.update({ where: { id: inv.id }, data: { sentAt: new Date() } });
   return chat;
 }
