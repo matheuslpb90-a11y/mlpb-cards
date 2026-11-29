@@ -25,3 +25,15 @@ export function phoneVariants(p: string) {
 }
 
 export const samePhone = (a: string, b: string) => phoneKey(a) === phoneKey(b);
+
+/**
+ * Número no formato que o WhatsApp usa para celulares do Brasil:
+ * DDD 11 a 28 (SP, RJ, ES) COM o 9 extra; demais DDDs SEM o 9.
+ */
+export function waNumber(p: string) {
+  const key = phoneKey(p);
+  if (!key.startsWith("55") || key.length !== 12) return key;
+  const ddd = Number(key.slice(2, 4));
+  const mobile = /[6-9]/.test(key[4]);
+  return mobile && ddd >= 11 && ddd <= 28 ? key.slice(0, 4) + "9" + key.slice(4) : key;
+}

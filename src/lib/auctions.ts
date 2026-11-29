@@ -4,7 +4,7 @@ import { db } from "./db";
 import { formatBRL } from "./money";
 import { lastPollMap, log, sendImage, sendPoll, sendText, sendVideo, supportsPolls, zapiMode } from "./zapi";
 import { whapiEnabled, whapiPollResults, whapiTextEx } from "./whapi";
-import { phoneKey } from "./phone";
+import { phoneKey, waNumber } from "./phone";
 import { WHATSAPP_NUMBER } from "./whatsapp";
 import { createHash } from "crypto";
 import { siteUrl } from "./orders";
@@ -68,7 +68,7 @@ export async function privateChat(phone: string) {
     const id = await whapiWaId(phone).catch(() => "");
     if (id) return id;
   }
-  return phone;
+  return waNumber(phone);
 }
 
 /** Abre o leilão: posta a abertura, o spoiler de cada lote e uma enquete por carta. */
