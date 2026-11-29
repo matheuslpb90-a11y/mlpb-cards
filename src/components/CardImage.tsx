@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Se a foto não abrir (ex.: imagem oficial que a base de cartas não tem), tenta outros formatos
 // e, no fim, mostra o 🃏 em vez do ícone de imagem quebrada.
@@ -13,11 +13,17 @@ function alternatives(src: string) {
 export function CardImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const [i, setI] = useState(0);
   const list = src ? alternatives(src) : [];
+  const ref = useRef<HTMLImageElement>(null);
+  // a foto pode falhar antes da página "ligar" (aí o onError não dispara): confere ao carregar
+  useEffect(() => {
+    const el = ref.current;
+    if (el && el.complete && el.naturalWidth === 0) setI((n) => n + 1);
+  }, [i]);
   if (i >= list.length)
     return (
       <div className={`flex aspect-[63/88] items-center justify-center rounded-lg bg-gradient-to-br from-brand-light to-slate-100 text-4xl ${className ?? ""}`}>
         🃏
       </div>
     );
-  return <img key={list[i]} src={list[i]} alt={alt} loading="lazy" onError={() => setI(i + 1)} className={`aspect-[63/88] w-full rounded-lg object-cover ${className ?? ""}`} />;
+  return <img ref={ref} key={list[i]} src={list[i]} alt={alt} loading="lazy" onError={() => setI(i + 1)} className={`aspect-[63/88] w-full rounded-lg object-cover ${className ?? ""}`} />;
 }
