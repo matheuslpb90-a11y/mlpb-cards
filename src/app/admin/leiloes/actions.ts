@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { priceItem } from "@/lib/auction-pricing";
 import { brt, reaisToCents, type AuctionDraft } from "@/lib/auction-draft";
-import { closeAuction, markInvoicePaid, reopenAuctionGroup, sendInvoice, startAuction } from "@/lib/auctions";
+import { closeAuction, markInvoicePaid, privateChat, reopenAuctionGroup, sendInvoice, startAuction } from "@/lib/auctions";
 import { listGroups, groupsFromLogs, sendText, connectionStatus, probeOmni } from "@/lib/zapi";
 import { logActivity } from "@/lib/activity";
 
@@ -184,8 +184,9 @@ export async function auctionCommandAction(id: string, cmd: "iniciar" | "encerra
 
 export async function invoiceCommandAction(id: string, cmd: "reenviar" | "pago" | "cancelar" | "juntar") {
   await requireAdmin();
+  let sentTo = "";
   try {
-    if (cmd === "reenviar") await sendInvoice(id);
+    if (cmd === "reenviar") sentTo = (await sendInvoice(id)) ?? "";
     if (cmd === "pago") {
       const inv = await db.invoice.findUnique({ where: { id } });
       if (inv) await markInvoicePaid(inv.code, { transactionNsu: "MANUAL" });
@@ -196,14 +197,14 @@ export async function invoiceCommandAction(id: string, cmd: "reenviar" | "pago" 
       const { payAllMessage } = await import("@/lib/paygroups");
       const msg = inv ? await payAllMessage(inv.phone) : null;
       if (!msg) return { error: "Esse cliente não tem invoices em aberto." };
-      await sendText(inv!.phone, msg);
+      await sendText(await privateChat(inv!.phone), msg);
     }
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
-  await logActivity("invoice_command", `Invoice ${id.slice(-6)}: ${cmd}`);
+  await logActivity("invoice_command", `Invoice ${id.slice(-6)}: ${cmd}${sentTo ? ` → ${sentTo}` : ""}`);
   revalidatePath("/admin/faturas");
-  return { ok: true };
+  return { ok: true, sentTo };
 }
 
 export async function botGroupsAction() {

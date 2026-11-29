@@ -12,6 +12,7 @@ export function InvoiceActions({ id, code, status }: { id: string; code: number;
     start(async () => {
       const r = await invoiceCommandAction(id, cmd);
       if (r.error) alert(r.error);
+      else if ("sentTo" in r && r.sentTo) alert(`✅ Cobrança enviada no WhatsApp para +${r.sentTo}`);
       router.refresh();
     });
   };

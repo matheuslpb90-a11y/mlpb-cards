@@ -44,6 +44,17 @@ const sentId = (r: Sent) => r?.message?.id ?? r?.id ?? "";
 /** Destinatário: grupo "...@g.us" como está; telefone só com dígitos. */
 const to = (p: string) => (p.includes("@") ? p : p.replace(/\D/g, ""));
 
+/** Confere no WhatsApp qual forma do número existe (com ou sem o 9) e devolve o id certo. */
+export async function whapiWaId(phone: string): Promise<string> {
+  const d = phone.replace(/\D/g, "");
+  const variants = new Set([d]);
+  if (d.startsWith("55") && d.length === 12) variants.add(d.slice(0, 4) + "9" + d.slice(4));
+  if (d.startsWith("55") && d.length === 13 && d[4] === "9") variants.add(d.slice(0, 4) + d.slice(5));
+  const r = await whapiCall<{ contacts?: { input?: string; status?: string; wa_id?: string }[] }>("contacts", { blocking: "wait", contacts: [...variants], force_check: false });
+  const ok = (r.contacts ?? []).find((c) => c.status === "valid" && c.wa_id);
+  return ok?.wa_id ? ok.wa_id.replace(/@.*/, "") : "";
+}
+
 export async function whapiText(phone: string, body: string) {
   return sentId(await whapiCall<Sent>("messages/text", { to: to(phone), body }));
 }

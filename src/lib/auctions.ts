@@ -51,6 +51,26 @@ export function itemTitle(it: Pick<AuctionItem, "name" | "number" | "finish" | "
   return `${it.name}${it.number ? ` (${it.number})` : ""}${it.finish !== "Normal" ? ` ${it.finish}` : ""}${it.graded ? " 💎 Graduada" : ""}`;
 }
 
+/**
+ * Número do WhatsApp exatamente como a pessoa está no grupo (com ou sem o 9 extra).
+ * Guardamos o telefone sem o 9; se o WhatsApp dela usa o 9, mandar sem ele faz a mensagem não chegar.
+ */
+export async function privateChat(phone: string) {
+  try {
+    const info = await import("./moderation").then(async (m) => m.groupInfo(await groupId()));
+    const p = info.participants.find((x) => phoneKey(x.phone) === phoneKey(phone));
+    if (p?.phone) return p.phone;
+  } catch {
+    /* sem grupo: tenta pela checagem do WhatsApp */
+  }
+  if (whapiEnabled()) {
+    const { whapiWaId } = await import("./whapi");
+    const id = await whapiWaId(phone).catch(() => "");
+    if (id) return id;
+  }
+  return phone;
+}
+
 /** Abre o leilão: posta a abertura, o spoiler de cada lote e uma enquete por carta. */
 export async function startAuction(auctionId: string) {
   const a = await db.auction.findUnique({
@@ -378,8 +398,10 @@ export async function sendInvoice(invoiceId: string) {
     "Suas cartas podem ficar acumuladas na loja para um envio só. Dúvidas? É só responder aqui.",
   ].join("\n");
   const { payAllNote } = await import("./paygroups");
-  await sendText(inv.phone, msg + (await payAllNote(inv.phone).catch(() => "")));
+  const chat = await privateChat(inv.phone);
+  await sendText(chat, msg + (await payAllNote(inv.phone).catch(() => "")));
   await db.invoice.update({ where: { id: inv.id }, data: { sentAt: new Date() } });
+  return chat;
 }
 
 /** Agendador (a cada minuto): abre e encerra leilões no horário. */
