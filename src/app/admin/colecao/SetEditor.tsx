@@ -50,8 +50,12 @@ export function SetEditor() {
       setSet(j.set);
       // nome da coleção no site: o que você já usa no estoque; senão português; senão inglês
       // o nome de coleção mais usado nas cartas que você já tem
+      // (só conta cartas cujo nome de coleção parece com o desta coleção — evita herdar o nome de outra coleção)
+      const nrm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const own = [j.set.nameEn, j.set.namePt].filter(Boolean).map(nrm);
+      const looksSame = (x: string) => { const n = nrm(x); return own.some((o) => n === o || (o.length >= 5 && n.includes(o))); };
       const counts = new Map<string, number>();
-      for (const v of j.variants as (Variant & { setName?: string })[]) if (v.setName) counts.set(v.setName, (counts.get(v.setName) ?? 0) + 1);
+      for (const v of j.variants as (Variant & { setName?: string })[]) if (v.setName && looksSame(v.setName)) counts.set(v.setName, (counts.get(v.setName) ?? 0) + 1);
       const used = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
       setSetName(used || j.set.namePt || j.set.nameEn);
       setVariants(j.variants);
