@@ -11,8 +11,10 @@ export const dynamic = "force-dynamic";
 
 type SP = Promise<{
   q?: string; tipo?: string; condicao?: string; idioma?: string; acabamento?: string; categoria?: string;
-  colecao?: string; ordem?: string; esgotados?: string; preco_min?: string; preco_max?: string;
+  colecao?: string; ordem?: string; esgotados?: string; preco_min?: string; preco_max?: string; pagina?: string;
 }>;
+
+const PER_PAGE = 60;
 
 const list = (v?: string) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);
 
@@ -69,8 +71,12 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
     return m ? Number(m[0]) : Number.MAX_SAFE_INTEGER;
   };
 
-  const [items, sets, byLang, byCond, byFinish, priceAgg] = await Promise.all([
-    db.card.findMany({ where, orderBy, take: 1000 }),
+  const [itemsRaw, total, sets, byLang, byCond, byFinish, priceAgg] = await Promise.all([
+    // ordenações feitas aqui no site (desconto, número) precisam da lista toda; as outras o banco já pagina
+    sp.ordem === "desconto" || sp.ordem === "numero"
+      ? db.card.findMany({ where, orderBy, take: 5000 })
+      : db.card.findMany({ where, orderBy, skip: (Math.max(1, Number(sp.pagina) || 1) - 1) * PER_PAGE, take: PER_PAGE }),
+    db.card.count({ where }),
     db.card.findMany({ where: { active: true, kind: "CARTA" }, distinct: ["setName"], select: { setName: true }, orderBy: { setName: "asc" } }),
     db.card.groupBy({ by: ["language"], where: base, _count: true }),
     db.card.groupBy({ by: ["condition"], where: base, _count: true }),
@@ -78,10 +84,19 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
     db.card.aggregate({ where: base, _max: { priceCents: true } }),
   ]);
 
+  const page = Math.max(1, Number(sp.pagina) || 1);
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  let items = itemsRaw;
   if (sp.ordem === "desconto")
     items.sort((a, b) => discountPct(b.priceCents, b.compareAtCents) - discountPct(a.priceCents, a.compareAtCents) || a.priceCents - b.priceCents);
   if (sp.ordem === "numero")
     items.sort((a, b) => a.setName.localeCompare(b.setName, "pt-BR") || cardNum(a.number) - cardNum(b.number) || a.number.localeCompare(b.number));
+  if (sp.ordem === "desconto" || sp.ordem === "numero") items = items.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const pageHref = (n: number) => {
+    const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "pagina" && typeof v === "string" && v) as [string, string][]);
+    if (n > 1) q.set("pagina", String(n));
+    return `/catalogo${q.size ? `?${q}` : ""}`;
+  };
 
   const count = (rows: { _count: number }[], key: string, field: "language" | "condition" | "finish") =>
     (rows as ({ _count: number } & Record<string, string>)[]).find((r) => r[field] === key)?._count ?? 0;
@@ -151,7 +166,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
       </form>
 
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
-        <span>{items.length} item(ns) encontrado(s)</span>
+        <span>{total} item(ns) encontrado(s){pages > 1 ? ` · página ${page} de ${pages}` : ""}</span>
         {activeChips.map((c) => <span key={c} className="rounded-full bg-brand/15 px-2.5 py-0.5 text-xs font-semibold text-brand">{c}</span>)}
         {activeChips.length > 0 && (
           <Link href={`/catalogo${sp.tipo ? `?tipo=${sp.tipo}` : ""}`} className="text-xs underline hover:text-white">limpar filtros</Link>
@@ -164,6 +179,20 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {items.map((c) => <ProductTile key={c.id} c={c} />)}
         </div>
+      )}
+      {pages > 1 && (
+        <nav className="flex flex-wrap items-center justify-center gap-2 pt-2 text-sm">
+          {page > 1 && <Link href={pageHref(page - 1)} className="btn-outline">‹ Anterior</Link>}
+          {Array.from({ length: pages }, (_, i) => i + 1)
+            .filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 2)
+            .map((n, i, arr) => (
+              <span key={n} className="flex items-center gap-2">
+                {i > 0 && n - arr[i - 1] > 1 && <span className="text-slate-500">…</span>}
+                <Link href={pageHref(n)} className={`rounded-lg border px-3 py-1.5 ${n === page ? "border-brand bg-brand font-bold text-black" : "hover:border-brand"}`}>{n}</Link>
+              </span>
+            ))}
+          {page < pages && <Link href={pageHref(page + 1)} className="btn-outline">Próxima ›</Link>}
+        </nav>
       )}
     </div>
   );
