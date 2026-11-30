@@ -501,6 +501,7 @@ model ExternalAuction {
 model Customer {
   id           String   @id @default(cuid())
   phone        String   @unique
+  waPhone      String   @default("") // número exato do WhatsApp para mandar mensagens (com o 9, se tiver)
   name         String   @default("")
   cpf          String   @default("")
   cep          String   @default("")

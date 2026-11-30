@@ -38,11 +38,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           return (
             <div key={inv.id} className={`card flex flex-wrap items-center gap-3 p-4 ${late ? "border-red-800" : ""}`}>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">#{inv.code} · {c?.name || inv.name || "Sem nome"} · <span className="text-slate-500">+{inv.phone}</span></p>
+                <p className="font-semibold">#{inv.code} · {c?.name || inv.name || "Sem nome"} · <span className="text-slate-500">+{c?.waPhone || inv.phone}</span></p>
                 <p className="text-xs text-slate-500">{inv.auction?.name ?? "—"} · vence {fmtDate(inv.dueAt)}{inv.sentAt ? ` · enviado ${fmtDate(inv.sentAt)}` : " · não enviado"}</p>
                 <p className="text-xs text-slate-600">{parseJson<{ title: string }[]>(inv.itemsJson, []).map((i) => i.title).join(" · ")}</p>
                 {inv.remindedAt && <p className="text-xs text-amber-300">⏰ Lembrete de vencido enviado {fmtDate(inv.remindedAt)}</p>}
-                <CustomerForm phone={inv.phone} summary={summary} initial={c ? { name: c.name, cpf: c.cpf, cep: c.cep, street: c.street, number: c.number, complement: c.complement, neighborhood: c.neighborhood, city: c.city, state: c.state, notes: c.notes } : inv.name ? { name: inv.name } : null} />
+                <CustomerForm phone={inv.phone} summary={summary} initial={c ? { whatsapp: c.waPhone || inv.phone, name: c.name, cpf: c.cpf, cep: c.cep, street: c.street, number: c.number, complement: c.complement, neighborhood: c.neighborhood, city: c.city, state: c.state, notes: c.notes } : inv.name ? { name: inv.name } : null} />
               </div>
               <span className="text-lg font-bold">{formatBRL(inv.totalCents)}</span>
               <span className={`rounded px-2 py-1 text-xs font-bold ${inv.status === "PAGO" ? "bg-green-950/60 text-green-300" : late ? "bg-red-950/60 text-red-300" : inv.status === "CANCELADO" ? "bg-slate-100 text-slate-500" : "bg-amber-950/50 text-amber-300"}`}>

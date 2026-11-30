@@ -34,6 +34,12 @@ export function waNumber(p: string) {
   const key = phoneKey(p);
   if (!key.startsWith("55") || key.length !== 12) return key;
   const ddd = Number(key.slice(2, 4));
-  const mobile = /[6-9]/.test(key[4]);
-  return mobile && ddd >= 11 && ddd <= 28 ? key.slice(0, 4) + "9" + key.slice(4) : key;
+  // (o 9 já foi tirado pelo phoneKey, então o número que sobra pode começar com qualquer dígito)
+  return ddd >= 11 && ddd <= 28 ? key.slice(0, 4) + "9" + key.slice(4) : key;
+}
+
+/** Só dígitos, com 55 na frente quando a pessoa digitou só DDD + número. */
+export function normalizePhone(p: string) {
+  const d = digits(p);
+  return !d.startsWith("55") && (d.length === 10 || d.length === 11) ? `55${d}` : d;
 }

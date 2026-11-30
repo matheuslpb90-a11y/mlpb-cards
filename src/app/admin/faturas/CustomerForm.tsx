@@ -4,13 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveCustomerAction } from "./actions";
 
-type Data = { name: string; cpf: string; cep: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string; notes: string };
-const EMPTY: Data = { name: "", cpf: "", cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "", notes: "" };
+type Data = { whatsapp: string; name: string; cpf: string; cep: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string; notes: string };
+const EMPTY: Data = { whatsapp: "", name: "", cpf: "", cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "", notes: "" };
 
 /** Cadastro básico de quem arrematou (nome, CPF e endereço), aberto direto no invoice. */
 export function CustomerForm({ phone, initial, summary }: { phone: string; initial: Partial<Data> | null; summary: string }) {
   const [open, setOpen] = useState(false);
-  const [d, setD] = useState<Data>({ ...EMPTY, ...(initial ?? {}) });
+  const [d, setD] = useState<Data>({ ...EMPTY, whatsapp: phone, ...(initial ?? {}) });
   const [msg, setMsg] = useState("");
   const [loadingCep, setLoadingCep] = useState(false);
   const [pending, start] = useTransition();
@@ -53,6 +53,10 @@ export function CustomerForm({ phone, initial, summary }: { phone: string; initi
   return (
     <div className="mt-2 w-full space-y-2 rounded-xl border border-brand/40 bg-black/30 p-3">
       <p className="text-sm font-bold">👤 Cadastro de +{phone}</p>
+      <div>
+        <label className="text-xs text-slate-400">📱 WhatsApp (com DDD — confira se tem o 9 na frente)</label>
+        <input className={inp} inputMode="tel" placeholder="Ex.: 11 94071-5147" value={d.whatsapp} onChange={set("whatsapp")} />
+      </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <input className={inp} placeholder="Nome completo *" value={d.name} onChange={set("name")} />
         <input className={inp} placeholder="CPF (opcional)" inputMode="numeric" value={d.cpf} onChange={set("cpf")} />
@@ -72,7 +76,7 @@ export function CustomerForm({ phone, initial, summary }: { phone: string; initi
         <button type="button" className="btn-primary" disabled={pending} onClick={save}>{pending ? "Salvando…" : "Salvar cadastro"}</button>
         <button type="button" className="btn-outline" onClick={() => setOpen(false)}>Cancelar</button>
       </div>
-      <p className="text-[11px] text-slate-500">O nome passa a aparecer em todos os invoices e caixas desse número, e o endereço já vem preenchido quando ele pedir o envio da caixa.</p>
+      <p className="text-[11px] text-slate-500">Os invoices passam a ser enviados para esse WhatsApp. O nome passa a aparecer em todos os invoices e caixas desse número, e o endereço já vem preenchido quando ele pedir o envio da caixa.</p>
     </div>
   );
 }

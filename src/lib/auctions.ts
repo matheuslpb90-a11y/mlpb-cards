@@ -59,8 +59,14 @@ export let lastChatTrace: Record<string, string> = {};
 export async function privateChat(phone: string) {
   const trace: Record<string, string> = { guardado: phone };
   let chosen = "";
+  // 0) número corrigido à mão no cadastro do cliente (Invoices → Editar cadastro)
+  const cust = await import("./customers").then((m) => m.getCustomer(phone)).catch(() => null);
+  if (cust?.waPhone) {
+    trace.cadastro = cust.waPhone;
+    chosen = cust.waPhone;
+  }
   // 1) conversa que já existe com essa pessoa no WhatsApp da loja (é o número exato que funciona)
-  if (whapiEnabled()) {
+  if (!chosen && whapiEnabled()) {
     const { whapiExistingChat } = await import("./whapi");
     const id = await whapiExistingChat(phoneKey, phone).catch((e) => `erro: ${String(e).slice(0, 120)}`);
     trace.conversa = id || "(nenhuma conversa)";
@@ -406,7 +412,7 @@ export async function sendInvoice(invoiceId: string) {
   await log("invoice-enviado", { invoice: inv.code, para: chat, resposta: sent });
   await db.invoice.update({ where: { id: inv.id }, data: { sentAt: new Date() } });
   const t = lastChatTrace;
-  return `${chat}\n\nDetalhes: salvo ${t.guardado ?? "?"} · conversa: ${t.conversa ?? "-"} · id da mensagem: ${sent || "(nenhum)"}`;
+  return `${chat}\n\nDetalhes: salvo ${t.guardado ?? "?"} · cadastro: ${t.cadastro ?? "-"} · conversa: ${t.conversa ?? "-"} · id da mensagem: ${sent || "(nenhum)"}`;
 }
 
 /** Lembrete simples (uma vez) para quem tem invoice vencido e ainda não pagou. */
