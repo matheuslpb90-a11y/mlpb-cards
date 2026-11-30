@@ -131,7 +131,7 @@ export function SetEditor() {
     if (missing) return setMsg({ error: `Falta o preço de ${missing.name} (${missing.number}).` });
     const items = selected.map((c) => {
       const r = rowOf(c);
-      return { tcgdexId: c.tcgdexId, name: c.name, number: c.number, imageUrl: c.imageLarge, language: r.language, finish: r.finish, condition: r.condition, priceCents: cents(priceOf(c, r)), stock: Math.max(0, Math.round(Number(qtyOf(c, r)) || 0)) };
+      return { tcgdexId: c.tcgdexId, name: r.language === "Português" && c.namePt ? c.namePt : c.name, number: c.number, imageUrl: c.imageLarge, language: r.language, finish: r.finish, condition: r.condition, priceCents: cents(priceOf(c, r)), stock: Math.max(0, Math.round(Number(qtyOf(c, r)) || 0)) };
     });
     start(async () => {
       const res = await bulkSaveCardsAction(setName, [set.nameEn, set.namePt], items, set.cards.map((c) => ({ number: c.number, name: c.name, namePt: c.namePt })));

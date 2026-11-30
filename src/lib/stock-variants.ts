@@ -41,20 +41,38 @@ export async function variantsForSet(setNames: string[], setCards?: { number: st
   return out;
 }
 
-/** Versões já cadastradas de UMA carta (mesma coleção e número, ou mesmo nome e número). */
+/** Outros nomes da mesma coleção (inglês ↔ português), pela lista oficial de coleções. */
+async function setAliases(setName: string): Promise<string[]> {
+  const n = norm(setName);
+  if (!n) return [];
+  const { listSets } = await import("./tcgdex-sets");
+  const sets = await listSets().catch(() => []);
+  const hit = sets.filter((x) => norm(x.nameEn) === n || (x.namePt && norm(x.namePt) === n));
+  return [setName, ...hit.flatMap((x) => [x.nameEn, x.namePt])].filter(Boolean);
+}
+
+/**
+ * Versões já cadastradas de UMA carta. Reconhece pelo NÚMERO (com o total da coleção) e por um destes:
+ * mesma coleção (em inglês ou português, ex.: "Crown Zenith" = "Realeza Absoluta") ou mesmo nome.
+ */
 export async function variantsForCard(name: string, setName: string, number: string): Promise<StockVariant[]> {
   if (!number.trim() && !name.trim()) return [];
+  const select = { id: true, name: true, setName: true, number: true, language: true, finish: true, condition: true, stock: true, priceCents: true, active: true } as const;
+  const digits = numKey(number).replace(/^[a-z]+/, "");
+  const aliases = (await setAliases(setName)).map(norm).filter((x) => x.length >= 3);
+  const sameSet = (s: string) => {
+    const x = norm(s);
+    return !!x && aliases.some((a) => x === a || x.includes(a) || (x.length >= 5 && a.includes(x)));
+  };
+  const nameN = norm(name);
+  if (digits) {
+    const rows = await db.card.findMany({ where: { kind: "CARTA", number: { contains: digits } }, select, take: 500 });
+    return rows.filter((r) => sameNumber(r.number, number) && (sameSet(r.setName) || (!!nameN && norm(r.name) === nameN)));
+  }
   const rows = await db.card.findMany({
-    where: {
-      kind: "CARTA",
-      OR: [
-        ...(setName.trim() ? [{ setName: { equals: setName.trim(), mode: "insensitive" as const } }] : []),
-        ...(name.trim() ? [{ name: { equals: name.trim(), mode: "insensitive" as const } }] : []),
-      ],
-    },
-    select: { id: true, name: true, setName: true, number: true, language: true, finish: true, condition: true, stock: true, priceCents: true, active: true },
+    where: { kind: "CARTA", OR: [...(setName.trim() ? [{ setName: { equals: setName.trim(), mode: "insensitive" as const } }] : []), { name: { equals: name.trim(), mode: "insensitive" as const } }] },
+    select,
     take: 300,
   });
-  const k = numKey(number);
-  return rows.filter((r) => (k ? sameNumber(r.number, number) : true) && (!setName.trim() || r.setName.toLowerCase() === setName.trim().toLowerCase() || r.name.toLowerCase() === name.trim().toLowerCase()));
+  return rows.filter((r) => norm(r.name) === nameN);
 }
