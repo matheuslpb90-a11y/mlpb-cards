@@ -36,6 +36,8 @@ export async function auditSetNames(): Promise<AuditRow[]> {
   for (const c of cards) {
     const t = numTotal(c.number);
     if (!/^\d+$/.test(t)) continue; // sem total ou promo: não dá para conferir
+    // cartas asiáticas têm coleções e totais próprios (ex.: M6a 038/103): não dá para conferir pela base ocidental
+    if (/japon|chin|corean/i.test(c.language)) continue;
     const named = setsNamed(sets, c.setName);
     if (!named.length) continue; // nome de coleção desconhecido: não mexe
     const ok = named.find((s) => String(s.official) === t || String(s.total) === t);
