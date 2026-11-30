@@ -49,10 +49,26 @@ export function languageFlag(lang: string) {
 /** Número da carta para comparar ("001/217", "1/217" e "1" são a mesma carta). */
 export const numKey = (n: string) => {
   const head = (n.split("/")[0] ?? "").trim().toLowerCase().replace(/[\s#.-]/g, "");
-  // "ASC 001", "#001" e "001" são o mesmo número; promos como "SVP053" ficam como estão
-  const m = head.match(/^[a-z]{2,4}(\d+)$/);
-  const core = m && !/^(svp|swsh|sm|xy|bw|hgss|dp|np|pop)/.test(head) ? m[1] : head;
-  return core.replace(/^0+(?=\w)/, "");
+  // "ASC 001", "#001" e "001" são o mesmo número (sigla da coleção com 3-4 letras é ignorada);
+  // prefixos de subcoleção com 2 letras (GG57, TG12, RC5, SV001) e promos (SVP053, SWSH039) continuam fazendo parte do número
+  const m = head.match(/^([a-z]{3,4})(\d+)$/);
+  const core = m && !/^(svp|swsh|sm|xy|bw|hgss|dp|np|pop)/.test(head) ? m[2] : head;
+  const p = core.match(/^([a-z]*)0*(\d+)$/);
+  return p ? `${p[1]}${p[2]}` : core.replace(/^0+(?=\w)/, "");
+};
+
+/** Total da coleção depois da "/" (ex.: "057/159" → "159", "GG57/GG70" → "gg70"); vazio se não tiver. */
+export const numTotal = (n: string) => {
+  const t = (n.split("/")[1] ?? "").trim().toLowerCase().replace(/[\s#.-]/g, "");
+  const p = t.match(/^([a-z]*)0*(\d+)$/);
+  return p ? `${p[1]}${p[2]}` : t;
+};
+
+/** Mesmo número de carta: parte antes da "/" igual e, se os dois tiverem total, o total também. */
+export const sameNumber = (a: string, b: string) => {
+  if (numKey(a) !== numKey(b)) return false;
+  const ta = numTotal(a), tb = numTotal(b);
+  return !ta || !tb || ta === tb || ta.replace(/^[a-z]+/, "") === tb.replace(/^[a-z]+/, "");
 };
 
 /**

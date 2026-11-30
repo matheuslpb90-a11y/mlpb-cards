@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { numKey } from "./catalog";
+import { numKey, sameNumber } from "./catalog";
 
 export type StockVariant = { id: string; name: string; setName: string; number: string; language: string; finish: string; condition: string; stock: number; priceCents: number; active: boolean };
 
@@ -33,7 +33,8 @@ export async function variantsForSet(setNames: string[], setCards?: { number: st
   const out: StockVariant[] = [];
   for (const r of rows) {
     const card = byNum.get(numKey(r.number));
-    if (!card) continue;
+    // número igual E total da coleção igual (057/159 não é a GG57/GG70, nem 025/165 é a 025/198)
+    if (!card || !sameNumber(r.number, card.number)) continue;
     const nameOk = card.names.includes(norm(r.name)) || [...words(r.name)].some((w) => card.words.has(w));
     if (sameSet(r.setName) || nameOk) out.push({ ...r, number: card.number });
   }
@@ -55,5 +56,5 @@ export async function variantsForCard(name: string, setName: string, number: str
     take: 300,
   });
   const k = numKey(number);
-  return rows.filter((r) => (k ? numKey(r.number) === k : true) && (!setName.trim() || r.setName.toLowerCase() === setName.trim().toLowerCase() || r.name.toLowerCase() === name.trim().toLowerCase()));
+  return rows.filter((r) => (k ? sameNumber(r.number, number) : true) && (!setName.trim() || r.setName.toLowerCase() === setName.trim().toLowerCase() || r.name.toLowerCase() === name.trim().toLowerCase()));
 }
