@@ -221,6 +221,7 @@ model Invoice {
   createdAt      DateTime  @default(now())
   paidAt         DateTime?
   sentAt         DateTime?
+  remindedAt     DateTime? // lembrete de invoice vencido já enviado
   boxId          String?
   box            Box?      @relation(fields: [boxId], references: [id], onDelete: SetNull)
 }
@@ -494,4 +495,22 @@ model ExternalAuction {
   endsAt      DateTime
   visible     Boolean  @default(true)
   createdAt   DateTime @default(now())
+}
+
+// Cadastro básico de quem arremata nos leilões (feito pelo painel, em Invoices). Chave = telefone sem o 9 extra.
+model Customer {
+  id           String   @id @default(cuid())
+  phone        String   @unique
+  name         String   @default("")
+  cpf          String   @default("")
+  cep          String   @default("")
+  street       String   @default("")
+  number       String   @default("")
+  complement   String   @default("")
+  neighborhood String   @default("")
+  city         String   @default("")
+  state        String   @default("")
+  notes        String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }

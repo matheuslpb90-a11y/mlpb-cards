@@ -358,7 +358,7 @@ export async function closeAuction(auctionId: string) {
         token: (await import("crypto")).randomBytes(12).toString("hex"),
         auctionId: a.id,
         phone,
-        name: w.name,
+        name: (await import("./customers").then((m) => m.getCustomer(phone)).catch(() => null))?.name || w.name,
         itemsJson: JSON.stringify(w.items),
         totalCents: w.items.reduce((s, i) => s + i.cents, 0),
         dueAt,
@@ -409,6 +409,36 @@ export async function sendInvoice(invoiceId: string) {
   return `${chat}\n\nDetalhes: salvo ${t.guardado ?? "?"} · conversa: ${t.conversa ?? "-"} · id da mensagem: ${sent || "(nenhum)"}`;
 }
 
+/** Lembrete simples (uma vez) para quem tem invoice vencido e ainda não pagou. */
+export async function remindOverdueInvoices() {
+  const now = new Date();
+  const due = await db.invoice.findMany({
+    // só os que venceram nos últimos 3 dias (não manda para invoices antigos esquecidos)
+    where: { status: "PENDENTE", remindedAt: null, dueAt: { lt: now, gt: new Date(now.getTime() - 3 * 86400_000) } },
+    include: { auction: true },
+    take: 20,
+  });
+  for (const inv of due) {
+    // marca antes de enviar: se falhar, não fica mandando de novo a cada minuto
+    const claimed = await db.invoice.updateMany({ where: { id: inv.id, remindedAt: null }, data: { remindedAt: now } });
+    if (!claimed.count) continue;
+    const first = inv.name ? `, ${inv.name.split(" ")[0]}` : "";
+    const msg = [
+      `⏰ Oi${first}! Passando para lembrar: o seu invoice *#${inv.code}*${inv.auction ? ` do *${inv.auction.name}*` : ""} (*${formatBRL(inv.totalCents)}*) venceu em ${inv.dueAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} e ainda está em aberto.`,
+      "",
+      `💳 Pague por Pix ou cartão: ${siteUrl()}/fatura/${inv.code}${inv.token ? `?t=${inv.token}` : ""}`,
+      "",
+      "Se já pagou, pode desconsiderar. Qualquer dúvida é só responder aqui. 🧡",
+    ].join("\n");
+    try {
+      await sendText(await privateChat(inv.phone), msg);
+      await log("invoice-lembrete", { invoice: inv.code });
+    } catch (e) {
+      await log("erro-lembrete", { invoice: inv.code, error: String(e) });
+    }
+  }
+}
+
 /** Agendador (a cada minuto): abre e encerra leilões no horário. */
 export async function runSchedule() {
   const now = new Date();
@@ -428,6 +458,7 @@ export async function runSchedule() {
   await import("./points").then((p) => p.payMonthlyRanking()).catch(() => {});
   await import("./points").then((p) => p.remindExpiring()).catch(() => {});
   await import("./referrals").then((r) => r.payReferralStays()).catch(() => {});
+  await remindOverdueInvoices().catch((e) => log("erro-lembrete", { error: String(e) }));
   await import("./games").then((g) => g.gamesTick()).catch((e) => log("erro-jogos", { error: String(e) }));
   await import("./point-auctions").then((p) => p.closePointAuctions()).catch((e) => log("erro-leilao-pontos", { error: String(e) }));
   for (const a of toClose) {

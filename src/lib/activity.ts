@@ -12,6 +12,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   auction_saved: "Leilão: salvo",
   auction_command: "Leilão: ação",
   invoice_command: "Invoice: ação",
+  customer_saved: "Cliente: cadastro",
   card_saved: "Carta/selado: salvo",
   card_deleted: "Carta/selado: excluído",
   card_toggled: "Carta/selado: catálogo",
