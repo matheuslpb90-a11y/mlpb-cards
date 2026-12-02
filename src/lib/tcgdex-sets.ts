@@ -1,9 +1,10 @@
 import "server-only";
+import { codeForSet } from "./set-codes";
 
 // Coleções completas de Pokémon TCG (TCGdex, gratuito): lista de coleções e todas as cartas de uma coleção.
 const API = "https://api.tcgdex.net/v2";
 
-export type TcgSet = { id: string; nameEn: string; namePt: string; logo: string; total: number; official: number; releaseDate: string };
+export type TcgSet = { id: string; nameEn: string; namePt: string; logo: string; total: number; official: number; releaseDate: string; code: string };
 export type TcgSetCard = { tcgdexId: string; localId: string; number: string; name: string; namePt: string; image: string; imageLarge: string };
 
 async function get<T>(path: string, revalidate = 86400): Promise<T> {
@@ -28,6 +29,7 @@ export async function listSets(): Promise<TcgSet[]> {
       total: s.cardCount?.total ?? 0,
       official: s.cardCount?.official ?? 0,
       releaseDate: "",
+      code: codeForSet(s.name),
     }))
     .reverse();
 }

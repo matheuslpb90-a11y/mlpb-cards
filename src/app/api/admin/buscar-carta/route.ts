@@ -28,10 +28,24 @@ const TCGDEX = "https://api.tcgdex.net/v2";
 const PTCG = "https://api.pokemontcg.io/v2/cards";
 const TIMEOUT = 9000;
 
-async function getJson(url: string) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT), cache: "no-store", headers: { Accept: "application/json" } });
-  if (!r.ok) throw new Error(`${r.status} em ${new URL(url).host}`);
-  return r.json();
+async function getJson(url: string, revalidate = 0) {
+  // tenta 2 vezes (a base às vezes falha por um instante); listas de coleções ficam guardadas por 1 dia
+  let last: unknown;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(url, {
+        signal: AbortSignal.timeout(TIMEOUT),
+        ...(revalidate ? { next: { revalidate } } : { cache: "no-store" as const }),
+        headers: { Accept: "application/json" },
+      });
+      if (!r.ok) throw new Error(`${r.status} em ${new URL(url).host}`);
+      return await r.json();
+    } catch (e) {
+      last = e;
+    }
+  }
+  const msg = last instanceof Error ? last.message : String(last);
+  throw new Error(/fetch failed|certificate|ENOTFOUND|ECONNRE/i.test(msg) ? "a base de cartas TCGdex está fora do ar agora" : msg);
 }
 
 const sameNumber = (a: string, b: string) =>
@@ -195,7 +209,7 @@ async function searchByCode(codigo: string, idioma: string): Promise<{ results: 
   for (const lang of CODE_LANGS[idioma] ?? ["en"]) {
     try {
       // todas as coleções do idioma (para casar o total "/083" e prefixos de promo)
-      const sets = (await getJson(`${TCGDEX}/${lang}/sets`)) as { id: string; name: string; cardCount?: { official?: number; total?: number } }[];
+      const sets = (await getJson(`${TCGDEX}/${lang}/sets`, 86400)) as { id: string; name: string; cardCount?: { official?: number; total?: number } }[];
       const candidates = new Set<string>();
       if (totalPart) {
         const total = Number(totalPart.replace(/\D/g, ""));
@@ -210,7 +224,7 @@ async function searchByCode(codigo: string, idioma: string): Promise<{ results: 
       const found: LookupCard[] = [];
       const setList = candidates.size ? [...candidates] : promo ? sets.filter((s) => s.id.toUpperCase().replace(/[^A-Z]/g, "").startsWith(promo[1].replace(/-/g, ""))).map((s) => s.id) : [];
       for (const setId of setList.slice(0, 12)) {
-        const set = (await getJson(`${TCGDEX}/${lang}/sets/${encodeURIComponent(setId)}`)) as {
+        const set = (await getJson(`${TCGDEX}/${lang}/sets/${encodeURIComponent(setId)}`, 86400)) as {
           name: string; cardCount?: { official?: number }; cards?: { id: string; localId: string; name: string; image?: string }[];
         };
         for (const c of set.cards ?? []) {
@@ -227,7 +241,12 @@ async function searchByCode(codigo: string, idioma: string): Promise<{ results: 
       errors.push(`${lang}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  return { results: [], message: errors.length ? `Não foi possível consultar a base (${errors[0]}).` : "Nenhuma carta com esse código. Confira ou use “Manual”." };
+  return {
+    results: [],
+    message: errors.length
+      ? `Não foi possível consultar a base (${errors[0]}). Tente de novo em alguns minutos — enquanto isso, busque pelo NOME da carta (usa a MYP) ou cadastre em “Manual”.`
+      : "Nenhuma carta com esse código. Confira ou use “Manual”.",
+  };
 }
 
 function mypToLookup(c: MypCard, idioma: string): LookupCard {

@@ -41,12 +41,18 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
   // filtro base (sem os filtros da janela) — usado para contar as opções
   const base: Prisma.CardWhereInput = { active: true };
   if (kind) base.kind = kind;
-  if (sp.q)
+  if (sp.q) {
+    // sigla da coleção (ex.: CRZ, SVI, MEG): também busca pelo nome da coleção em inglês e português
+    const { setForCode } = await import("@/lib/set-codes");
+    const en = setForCode(sp.q);
+    const pt = en ? await import("@/lib/tcgdex-sets").then((m) => m.listSets()).then((l) => l.find((x) => x.nameEn === en)?.namePt ?? "").catch(() => "") : "";
     base.OR = [
       { name: { contains: sp.q, mode: "insensitive" } },
       { setName: { contains: sp.q, mode: "insensitive" } },
       { number: { contains: sp.q } },
+      ...[en, pt].filter(Boolean).map((n) => ({ setName: { contains: n, mode: "insensitive" as const } })),
     ];
+  }
   if (sp.categoria) base.category = sp.categoria;
   if (sp.colecao) base.setName = sp.colecao;
   if (sp.esgotados !== "1") base.stock = { gt: 0 };
@@ -130,7 +136,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
         {sp.acabamento && <input type="hidden" name="acabamento" value={sp.acabamento} />}
         {sp.preco_min && <input type="hidden" name="preco_min" value={sp.preco_min} />}
         {sp.preco_max && <input type="hidden" name="preco_max" value={sp.preco_max} />}
-        <input name="q" defaultValue={sp.q} placeholder="Buscar por nome, coleção ou número…" className="input min-w-[220px] flex-1" />
+        <input name="q" defaultValue={sp.q} placeholder="Buscar por nome, coleção, sigla (ex.: CRZ) ou número…" className="input min-w-[220px] flex-1" />
         {showCardFacets ? (
           <select name="colecao" defaultValue={sp.colecao ?? ""} className="input w-auto max-w-[240px]">
             <option value="">Todas as coleções</option>

@@ -6,7 +6,7 @@ import { CONDITIONS, FINISHES, LANGUAGES, numKey, variantKey } from "@/lib/catal
 import { formatBRL, parseBRLToCents } from "@/lib/money";
 import { bulkSaveCardsAction } from "./actions";
 
-type SetInfo = { id: string; nameEn: string; namePt: string; logo: string; total: number; official: number };
+type SetInfo = { id: string; nameEn: string; namePt: string; logo: string; total: number; official: number; code?: string };
 type SetCard = { tcgdexId: string; localId: string; number: string; name: string; namePt: string; image: string; imageLarge: string };
 type Variant = { id: string; number: string; language: string; finish: string; condition: string; stock: number; priceCents: number; active: boolean };
 type Row = { sel: boolean; language: string; finish: string; condition: string; price: string; qty: string; touchedQty: boolean; touchedPrice: boolean };
@@ -37,7 +37,7 @@ export function SetEditor() {
 
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase();
-    const list = t ? sets.filter((s) => `${s.nameEn} ${s.namePt} ${s.id}`.toLowerCase().includes(t)) : sets;
+    const list = t ? sets.filter((s) => (s.code?.toLowerCase() === t || `${s.nameEn} ${s.namePt} ${s.id} ${s.code ?? ""}`.toLowerCase().includes(t))) : sets;
     return list.slice(0, t ? 30 : 12);
   }, [sets, q]);
 
@@ -150,12 +150,12 @@ export function SetEditor() {
   return (
     <div className="space-y-4 pb-28">
       <section className="card space-y-3 p-4">
-        <input className="input" placeholder="🔎 Nome da coleção (ex.: Ascended Heroes, Heróis Excelsos, 151…)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" placeholder="🔎 Nome ou sigla da coleção (ex.: MEG, SVI, CRZ, Heróis Excelsos, 151…)" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="flex flex-wrap gap-2">
           {matches.map((s) => (
             <button key={s.id} type="button" onClick={() => openSet(s.id)}
               className={`rounded-full border px-3 py-1 text-sm ${set?.id === s.id ? "border-brand bg-brand font-bold text-black" : "border-slate-200 hover:border-brand"}`}>
-              {s.namePt && s.namePt !== s.nameEn ? `${s.nameEn} · ${s.namePt}` : s.nameEn}
+              {s.code && <b className="mr-1 text-brand">{s.code}</b>}{s.namePt && s.namePt !== s.nameEn ? `${s.nameEn} · ${s.namePt}` : s.nameEn}
             </button>
           ))}
           {!sets.length && !msg?.error && <span className="text-sm text-slate-500">Carregando coleções…</span>}

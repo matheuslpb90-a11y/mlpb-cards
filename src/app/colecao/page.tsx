@@ -63,7 +63,7 @@ export default async function CollectionHome() {
 
       <section className="space-y-3">
         <h2 className="text-xl font-bold">{user && mine.length ? "Adicionar outra coleção" : "Escolha uma coleção"}</h2>
-        <SetPicker sets={sets.map((s) => ({ id: s.id, nameEn: s.nameEn, namePt: s.namePt, total: s.total, logo: s.logo }))} />
+        <SetPicker sets={sets.map((s) => ({ id: s.id, nameEn: s.nameEn, namePt: s.namePt, total: s.total, logo: s.logo, code: s.code }))} />
       </section>
     </div>
   );
