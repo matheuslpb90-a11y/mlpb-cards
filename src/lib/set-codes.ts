@@ -31,3 +31,22 @@ export const codeForSet = (nameEn: string) => BY_NAME.get(norm(nameEn)) ?? "";
 
 /** Nome em inglês da coleção para uma sigla digitada (ex.: "crz" → "Crown Zenith"); vazio se não for sigla conhecida. */
 export const setForCode = (q: string) => SET_CODES[q.trim().toUpperCase()] ?? "";
+
+// Nomes oficiais em português (para a busca por sigla funcionar mesmo se a base de cartas estiver fora do ar).
+export const SET_NAMES_PT: Record<string, string> = {
+  MEG: "Megaevolução", PFL: "Fogo Fantasmagórico", ASC: "Heróis Excelsos",
+  SVI: "Escarlate e Violeta", PAL: "Evoluções em Paldea", OBF: "Obsidiana em Chamas", MEW: "151", PAR: "Fenda Paradoxal",
+  PAF: "Destinos de Paldea", TEF: "Forças Temporais", TWM: "Máscaras do Crepúsculo", SFA: "Fábula Sombria", SCR: "Coroa Estelar",
+  SSP: "Fagulhas Impetuosas", PRE: "Evoluções Prismáticas", JTG: "Aventuras Juntos", DRI: "Rivais Predestinados", BLK: "Raio Preto", WHT: "Chama Branca",
+  SSH: "Espada e Escudo", RCL: "Rixa Rebelde", DAA: "Escuridão Incandescente", CPA: "Caminho do Campeão", VIV: "Voltagem Vívida",
+  SHF: "Destinos Brilhantes", BST: "Estilos de Batalha", CRE: "Reinado Arrepiante", EVS: "Céus em Evolução", CEL: "Celebrações",
+  FST: "Golpe Fusão", BRS: "Astros Cintilantes", ASR: "Estrelas Radiantes", PGO: "Pokémon GO", LOR: "Origem Perdida",
+  SIT: "Tempestade Prateada", CRZ: "Realeza Absoluta",
+  SUM: "Sol e Lua", GRI: "Guardiões Ascendentes", BUS: "Sombras Ardentes", CIN: "Invasão Carmim", UPR: "Ultraprisma",
+  FLI: "Luz Proibida", CES: "Tempestade Celestial", LOT: "Trovões Perdidos", TEU: "União de Aliados", UNB: "Elos Inquebráveis",
+  UNM: "Mentes Unidas", HIF: "Destinos Ocultos", CEC: "Eclipse Cósmico",
+  FLF: "Flash de Fogo", FFI: "Punhos Furiosos", PHF: "Força Fantasma", EVO: "Evoluções",
+};
+
+/** Nome em português para uma sigla digitada (ex.: "crz" → "Realeza Absoluta"). */
+export const setPtForCode = (q: string) => SET_NAMES_PT[q.trim().toUpperCase()] ?? "";

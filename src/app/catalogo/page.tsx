@@ -43,14 +43,15 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
   if (kind) base.kind = kind;
   if (sp.q) {
     // sigla da coleção (ex.: CRZ, SVI, MEG): também busca pelo nome da coleção em inglês e português
-    const { setForCode } = await import("@/lib/set-codes");
+    const { setForCode, setPtForCode } = await import("@/lib/set-codes");
     const en = setForCode(sp.q);
-    const pt = en ? await import("@/lib/tcgdex-sets").then((m) => m.listSets()).then((l) => l.find((x) => x.nameEn === en)?.namePt ?? "").catch(() => "") : "";
+    const pt = setPtForCode(sp.q);
+    const ptBase = en ? await import("@/lib/tcgdex-sets").then((m) => m.listSets()).then((l) => l.find((x) => x.nameEn === en)?.namePt ?? "").catch(() => "") : "";
     base.OR = [
       { name: { contains: sp.q, mode: "insensitive" } },
       { setName: { contains: sp.q, mode: "insensitive" } },
       { number: { contains: sp.q } },
-      ...[en, pt].filter(Boolean).map((n) => ({ setName: { contains: n, mode: "insensitive" as const } })),
+      ...[...new Set([en, pt, ptBase])].filter(Boolean).map((n) => ({ setName: { contains: n, mode: "insensitive" as const } })),
     ];
   }
   if (sp.categoria) base.category = sp.categoria;
