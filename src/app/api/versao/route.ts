@@ -19,5 +19,16 @@ export async function GET(req: Request) {
     }
     out.bancoMs = ms;
   }
+  // ?base=1: confere se a base de cartas (TCGdex) responde a partir do servidor do site
+  if (new URL(req.url).searchParams.get("base")) {
+    const t = performance.now();
+    try {
+      const r = await fetch("https://api.tcgdex.net/v2/zh-tw/sets", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+      const j = (await r.json()) as { id: string; name: string; cardCount?: { official?: number } }[];
+      out.tcgdex = { status: r.status, ms: Math.round(performance.now() - t), colecoesZhTw: Array.isArray(j) ? j.length : 0, com107: Array.isArray(j) ? j.filter((x) => x.cardCount?.official === 107).map((x) => `${x.id} ${x.name}`) : [] };
+    } catch (e) {
+      out.tcgdex = { erro: String((e as { cause?: unknown })?.cause ?? e).slice(0, 200) };
+    }
+  }
   return NextResponse.json(out);
 }
