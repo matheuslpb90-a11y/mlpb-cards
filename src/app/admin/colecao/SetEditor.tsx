@@ -32,7 +32,10 @@ export function SetEditor() {
   const [pending, start] = useTransition();
 
   useEffect(() => {
-    fetch("/api/admin/colecao").then((r) => r.json()).then((j) => (j.sets ? setSets(j.sets) : setMsg({ error: j.error }))).catch(() => setMsg({ error: "Não consegui carregar as coleções." }));
+    fetch("/api/admin/colecao").then((r) => r.json()).then((j) => {
+      if (j.sets) setSets(j.sets);
+      if (j.error || j.warning) setMsg({ error: j.error || j.warning });
+    }).catch(() => setMsg({ error: "Não consegui carregar as coleções." }));
   }, []);
 
   const matches = useMemo(() => {
@@ -59,6 +62,8 @@ export function SetEditor() {
       const used = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
       setSetName(used || j.set.namePt || j.set.nameEn);
       setVariants(j.variants);
+      // coleção personalizada com idioma (ex.: Chinês): já deixa esse idioma como padrão
+      if (j.set.language) setDefs((d) => ({ ...d, language: j.set.language }));
       setRows({});
       setFind("");
     } catch (e) {
@@ -155,7 +160,7 @@ export function SetEditor() {
           {matches.map((s) => (
             <button key={s.id} type="button" onClick={() => openSet(s.id)}
               className={`rounded-full border px-3 py-1 text-sm ${set?.id === s.id ? "border-brand bg-brand font-bold text-black" : "border-slate-200 hover:border-brand"}`}>
-              {s.code && <b className="mr-1 text-brand">{s.code}</b>}{s.namePt && s.namePt !== s.nameEn ? `${s.nameEn} · ${s.namePt}` : s.nameEn}
+              {s.id.startsWith("custom-") && "⭐ "}{s.code && <b className="mr-1 text-brand">{s.code}</b>}{s.namePt && s.namePt !== s.nameEn ? `${s.nameEn} · ${s.namePt}` : s.nameEn}
             </button>
           ))}
           {!sets.length && !msg?.error && <span className="text-sm text-slate-500">Carregando coleções…</span>}

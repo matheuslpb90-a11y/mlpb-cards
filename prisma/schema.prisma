@@ -515,3 +515,23 @@ model Customer {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+// Coleções que não existem nas bases de cartas (ex.: exclusivas da China, como Gem Pack Vol. 4), cadastradas no painel.
+model CustomSet {
+  id        String          @id @default(cuid())
+  name      String
+  code      String          @default("")
+  language  String          @default("Chinês")
+  createdAt DateTime        @default(now())
+  cards     CustomSetCard[]
+}
+
+model CustomSetCard {
+  id       String    @id @default(cuid())
+  setId    String
+  set      CustomSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  number   String
+  name     String
+  imageUrl String    @default("")
+  position Int       @default(0)
+}

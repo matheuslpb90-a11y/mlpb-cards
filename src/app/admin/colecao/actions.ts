@@ -34,7 +34,7 @@ export async function bulkSaveCardsAction(setName: string, otherSetNames: string
   const plan = ok.map((i) => ({ i, same: existing.find((e) => numKey(e.number) === numKey(i.number) && e.language === i.language && e.finish === i.finish && e.condition === i.condition) }));
   // raridade das cartas novas: busca várias ao mesmo tempo (antes era uma por uma, muito lento em coleções grandes)
   const rarity = new Map<string, string>();
-  const need = [...new Set(plan.filter((p) => !p.same && p.i.tcgdexId).map((p) => p.i.tcgdexId))];
+  const need = [...new Set(plan.filter((p) => !p.same && p.i.tcgdexId && !p.i.tcgdexId.startsWith("custom-")).map((p) => p.i.tcgdexId))];
   for (let k = 0; k < need.length; k += 10) {
     await Promise.all(need.slice(k, k + 10).map(async (id) => rarity.set(id, await cardRarity(id).catch(() => ""))));
   }

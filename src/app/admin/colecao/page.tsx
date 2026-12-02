@@ -10,7 +10,8 @@ export default function ColecaoPage() {
       <div>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold">📚 Cadastrar coleção</h1>
-          <Link href="/admin/colecao/revisar" className="btn-outline ml-auto text-sm">🔎 Revisar coleções erradas</Link>
+          <Link href="/admin/colecao/personalizadas" className="btn-outline ml-auto text-sm">⭐ Coleções personalizadas (ex.: China)</Link>
+          <Link href="/admin/colecao/revisar" className="btn-outline text-sm">🔎 Revisar coleções erradas</Link>
         </div>
         <p className="text-sm text-slate-500">
           Escolha a coleção, marque as cartas e preencha idioma, tipo, estado, preço e quantidade embaixo de cada uma. Cada combinação de idioma + tipo + estado é um estoque separado:

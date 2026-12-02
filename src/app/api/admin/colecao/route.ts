@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSet, listSets } from "@/lib/tcgdex-sets";
+import { getCustomSet, isCustomSetId, listCustomSets } from "@/lib/custom-sets";
 import { variantsForCard, variantsForSet } from "@/lib/stock-variants";
 
 // GET                         → lista de coleções
@@ -16,8 +17,13 @@ export async function GET(req: Request) {
       return NextResponse.json({ variants });
     }
     const id = u.searchParams.get("id");
-    if (!id) return NextResponse.json({ sets: await listSets() });
-    const set = await getSet(id);
+    if (!id) {
+      // coleções personalizadas (cadastradas no painel) primeiro; as da TCGdex depois (se a base estiver no ar)
+      const custom = await listCustomSets();
+      const official = await listSets().catch(() => null);
+      return NextResponse.json({ sets: [...custom, ...(official ?? [])], ...(official ? {} : { warning: "A base de cartas (TCGdex) está fora do ar agora — só as coleções personalizadas aparecem." }) });
+    }
+    const set = isCustomSetId(id) ? await getCustomSet(id) : await getSet(id);
     const variants = await variantsForSet([set.nameEn, set.namePt, u.searchParams.get("nome") ?? ""], set.cards);
     return NextResponse.json({ set, variants });
   } catch (e) {
