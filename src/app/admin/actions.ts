@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { FINISHES } from "@/lib/catalog";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { parseBRLToCents } from "@/lib/money";
@@ -23,7 +24,7 @@ const cardSchema = z.object({
   number: z.string().trim().default(""),
   rarity: z.string().trim().default(""),
   condition: z.enum(["M", "NM", "SP", "MP", "HP", "DMG"]).default("NM"),
-  finish: z.enum(["Normal", "Foil", "Reverse Foil", "Promo"]).default("Normal"),
+  finish: z.enum(FINISHES).default("Normal"),
   language: z.string().trim().default("Português"),
   price: z.string(),
   compareAt: z.string().default(""),
@@ -156,7 +157,7 @@ export async function importCsvAction(_: State, form: FormData): Promise<State> 
       number: get(r, "numero"),
       rarity: get(r, "raridade"),
       condition: cond === "D" ? "DMG" : ["M", "NM", "SP", "MP", "HP", "DMG"].includes(cond) ? cond : "NM",
-      finish: (["Normal", "Foil", "Reverse Foil", "Promo"].find((f) => f.toLowerCase() === get(r, "acabamento").toLowerCase()) ?? "Normal"),
+      finish: ((FINISHES as readonly string[]).find((f) => f.toLowerCase().replace(/[^a-z]/g, "") === get(r, "acabamento").toLowerCase().normalize("NFD").replace(/[^a-z]/g, "")) ?? "Normal"),
       language: get(r, "idioma") || "Português",
       priceCents,
       compareAtCents: (() => { const v = parseBRLToCents(get(r, "preco_original")); return v && v > priceCents ? v : null; })(),

@@ -86,7 +86,7 @@ export async function mypSearch(name: string): Promise<MypCard[]> {
 }
 
 const LANG_EN: Record<string, string> = { Português: "Portuguese", Inglês: "English", Japonês: "Japanese", Chinês: "Chinese" };
-const PRINT_EN: Record<string, string[]> = { Normal: ["Normal"], Foil: ["Foil"], "Reverse Foil": ["Reverse Foil", "Reverse"], Promo: ["Promo", "Normal"] };
+const PRINT_EN: Record<string, string[]> = { Normal: ["Normal"], Foil: ["Foil"], "Reverse Foil": ["Reverse Foil", "Reverse"], Promo: ["Promo", "Normal"], "Pokéball": ["Poke Ball", "Pokeball", "Poké Ball", "Pokéball"], "Master Ball": ["Master Ball", "Masterball"] };
 const numKey = (n: string) => (n.match(/(\d+)/)?.[1] ?? n).replace(/^0+/, "");
 
 /** Preço de referência para uma impressão: idioma + variante; se não houver, a média geral. */

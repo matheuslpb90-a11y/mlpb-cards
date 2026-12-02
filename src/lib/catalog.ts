@@ -21,7 +21,7 @@ export const LANGUAGES = [
   { value: "Português", flag: "🇧🇷", short: "PT-BR" },
 ] as const;
 
-export const FINISHES = ["Normal", "Foil", "Reverse Foil", "Promo"] as const;
+export const FINISHES = ["Normal", "Foil", "Reverse Foil", "Pokéball", "Master Ball", "Promo"] as const;
 
 export const PRODUCT_CATEGORIES = [
   "Booster",
