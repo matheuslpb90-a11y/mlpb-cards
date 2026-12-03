@@ -12,7 +12,15 @@ function alternatives(src: string) {
 
 export function CardImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const [i, setI] = useState(0);
-  const list = src ? alternatives(src) : [];
+  const [retry, setRetry] = useState(0);
+  const base = src ? alternatives(src) : [];
+  // se nenhuma versão abriu (ex.: a base de imagens caiu por um instante), tenta de novo depois de alguns segundos
+  const list = retry ? base.map((u) => `${u}${u.includes("?") ? "&" : "?"}r=${retry}`) : base;
+  useEffect(() => {
+    if (!base.length || i < base.length || retry >= 2) return;
+    const t = setTimeout(() => { setRetry((r) => r + 1); setI(0); }, retry ? 15000 : 4000);
+    return () => clearTimeout(t);
+  }, [i, retry, base.length]);
   const ref = useRef<HTMLImageElement>(null);
   // a foto pode falhar antes da página "ligar" (aí o onError não dispara): confere ao carregar
   useEffect(() => {
