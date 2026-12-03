@@ -9,6 +9,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { whatsappLink } from "@/lib/whatsapp";
 import { InstallApp, InstallAppLink } from "@/components/InstallApp";
+import { CartDrawer } from "@/components/CartDrawer";
+import { freeShippingCents } from "@/lib/free-shipping";
 
 export const metadata: Metadata = {
   title: "MLPB Cards — Loja de Cartas Pokémon TCG avulsas, selados e leilões",
@@ -26,7 +28,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#0a0a0a", width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, s] = await Promise.all([getCurrentUser(), getSettings()]);
+  const [user, s, free] = await Promise.all([getCurrentUser(), getSettings(), freeShippingCents()]);
   const navLink = "rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-white";
   return (
     <html lang="pt-BR">
@@ -96,6 +98,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
             </div>
           </footer>
+          <CartDrawer freeShippingCents={free} />
           <InstallApp />
         </CartProvider>
       </body>

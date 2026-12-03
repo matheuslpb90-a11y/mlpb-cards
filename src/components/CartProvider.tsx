@@ -21,6 +21,9 @@ type CartCtx = {
   remove: (cardId: string) => void;
   clear: () => void;
   loaded: boolean;
+  /** gaveta do carrinho aberta */
+  open: boolean;
+  setOpen: (v: boolean) => void;
 };
 
 const Ctx = createContext<CartCtx | null>(null);
@@ -29,6 +32,7 @@ const KEY = "mlpb_cart_v1";
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -49,6 +53,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     () => ({
       items,
       loaded,
+      open,
+      setOpen,
       count: items.reduce((s, i) => s + i.quantity, 0),
       subtotalCents: items.reduce((s, i) => s + i.quantity * i.priceCents, 0),
       add: (item, qty = 1) =>
@@ -69,7 +75,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       remove: (cardId) => setItems((prev) => prev.filter((i) => i.cardId !== cardId)),
       clear: () => setItems([]),
     }),
-    [items, loaded],
+    [items, loaded, open],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

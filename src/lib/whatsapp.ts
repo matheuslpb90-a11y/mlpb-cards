@@ -8,7 +8,9 @@ export function whatsappLink(text: string): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 
-export function cartMessage(items: WhatsItem[], customerName?: string): string {
+export type CartOptions = { delivery?: string; payment?: string };
+
+export function cartMessage(items: WhatsItem[], customerName?: string, opts: CartOptions = {}): string {
   const lines = items.map(
     (i) =>
       `• ${i.quantity}x ${i.name}${i.setName ? ` (${i.setName})` : ""} — ${formatBRL(i.priceCents * i.quantity)}`,
@@ -20,8 +22,10 @@ export function cartMessage(items: WhatsItem[], customerName?: string): string {
     ...lines,
     "",
     `Total das cartas: ${formatBRL(total)}`,
+    ...(opts.delivery ? [`Entrega: ${opts.delivery}`] : []),
+    ...(opts.payment ? [`Pagamento: ${opts.payment}`] : []),
     "",
-    "Podemos combinar o pagamento e o envio?",
+    opts.delivery || opts.payment ? "Pode confirmar?" : "Podemos combinar o pagamento e o envio?",
   ].join("\n");
 }
 
