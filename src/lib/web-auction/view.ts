@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "../db";
-import { getCurrentUser, profileComplete } from "../auth";
+import { basicComplete, getCurrentUser } from "../auth";
 import { auctionsEnabled } from "./flag";
 import { closeDueItems, invoiceSoldItems, prices } from "./core";
 import { maskName } from "./ladder";
@@ -36,7 +36,7 @@ export async function liveAuction(code: number) {
   const watched = user ? new Set((await db.webAuctionWatch.findMany({ where: { userId: user.id, itemId: { in: a.items.map((i) => i.id) } } })).map((w) => w.itemId)) : new Set<string>();
   return {
     serverNow: Date.now(),
-    me: user ? { loggedIn: true, canVote: profileComplete(user) } : { loggedIn: false, canVote: false },
+    me: user ? { loggedIn: true, canVote: basicComplete(user) } : { loggedIn: false, canVote: false },
     auction: { code: a.code, title: a.title, description: a.description, coverUrl: a.coverUrl, status: a.status, opensAt: a.opensAt.getTime(), endsAt: a.endsAt.getTime() },
     items: a.items.map((i) => ({
       id: i.id, name: i.name, setName: i.setName, number: i.number, condition: i.condition, language: i.language, finish: i.finish, firstEdition: i.firstEdition, note: i.note,

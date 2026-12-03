@@ -18,14 +18,15 @@ const signupSchema = z.object({
   email: z.string().trim().toLowerCase().email("E-mail inválido"),
   password: z.string().min(8, "A senha deve ter pelo menos 8 caracteres"),
   phone: z.string().transform(onlyDigits).pipe(z.string().min(10, "Telefone inválido")),
-  cpf: z.string().transform(onlyDigits).pipe(z.string().length(11, "CPF deve ter 11 dígitos")),
-  cep: z.string().transform(onlyDigits).pipe(z.string().length(8, "CEP deve ter 8 dígitos")),
-  street: z.string().trim().min(2, "Informe a rua"),
-  number: z.string().trim().min(1, "Informe o número"),
+  // CPF e endereço são opcionais no cadastro: só são exigidos para pagar uma compra com envio ou pedir o envio da caixa
+  cpf: z.string().default("").transform(onlyDigits).refine((s) => s === "" || s.length === 11, "CPF deve ter 11 dígitos"),
+  cep: z.string().default("").transform(onlyDigits).refine((s) => s === "" || s.length === 8, "CEP deve ter 8 dígitos"),
+  street: z.string().trim().default(""),
+  number: z.string().trim().default(""),
   complement: z.string().trim().default(""),
-  neighborhood: z.string().trim().min(2, "Informe o bairro"),
-  city: z.string().trim().min(2, "Informe a cidade"),
-  state: z.string().trim().length(2, "UF com 2 letras").transform((s) => s.toUpperCase()),
+  neighborhood: z.string().trim().default(""),
+  city: z.string().trim().default(""),
+  state: z.string().trim().default("").refine((s) => s === "" || s.length === 2, "UF com 2 letras").transform((s) => s.toUpperCase()),
 });
 
 export async function signupAction(_: FormState, form: FormData): Promise<FormState> {
@@ -94,7 +95,7 @@ export async function quoteShippingAction(lines: CartLine[]): Promise<{ options?
 export async function checkoutAction(lines: CartLine[], shippingId: string): Promise<{ url?: string; error?: string }> {
   const user = await getCurrentUser();
   if (!user) return { error: "Faça login ou crie seu cadastro para pagar pelo site." };
-  if (!profileComplete(user)) return { error: "Complete seu cadastro (nome completo, CPF, telefone e endereço) em Minha conta antes de pagar." };
+  if (!profileComplete(user)) return { error: "Para enviar as cartas, complete seu CPF e endereço em Minha conta antes de pagar." };
   if (!shippingId) return { error: "Escolha uma forma de envio." };
   try {
     const url = await placeOrder(user, lines, shippingId);

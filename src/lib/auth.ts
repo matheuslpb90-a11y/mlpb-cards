@@ -66,7 +66,12 @@ export async function getPendingSession() {
   return session;
 }
 
-/** Cadastro completo = pode comprar (nome, telefone, CPF e endereço). */
+/** Cadastro básico = pode participar dos leilões (nome completo e telefone; o e-mail já vem da conta). */
+export function basicComplete(u: { name: string; phone: string }) {
+  return u.name.trim().split(/\s+/).length >= 2 && u.phone.replace(/\D/g, "").length >= 10;
+}
+
+/** Cadastro completo = pode comprar com envio (nome, telefone, CPF e endereço). */
 export function profileComplete(u: { name: string; phone: string; cpf: string; cep: string; street: string; number: string; neighborhood: string; city: string; state: string }) {
   return u.name.trim().split(/\s+/).length >= 2 && u.phone.length >= 10 && u.cpf.length === 11 && u.cep.length === 8 && !!u.street && !!u.number && !!u.neighborhood && !!u.city && u.state.length === 2;
 }
@@ -86,7 +91,7 @@ export async function finishLogin(user: { id: string; totpEnabled: boolean; name
     redirect(`/entrar/verificacao?next=${encodeURIComponent(next)}`);
   }
   await createSession(user.id);
-  if (!profileComplete(user)) redirect(`/completar-cadastro?next=${encodeURIComponent(next)}`);
+  if (!basicComplete(user)) redirect(`/completar-cadastro?next=${encodeURIComponent(next)}`);
   redirect(next);
 }
 

@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { getCurrentUser, profileComplete } from "@/lib/auth";
+import { basicComplete, getCurrentUser } from "@/lib/auth";
 import { attempts, recordAttempt } from "@/lib/rate-limit";
 import { placeVote } from "@/lib/web-auction/core";
 import { canSeeAuctions } from "@/lib/web-auction/view";
@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   if (!(await canSeeAuctions())) return NextResponse.json({ error: "Leilões indisponíveis." }, { status: 404 });
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Entre na sua conta para votar." }, { status: 401 });
-  if (!profileComplete(user)) return NextResponse.json({ error: "Complete seu cadastro (telefone, CPF e endereço) para votar." }, { status: 403 });
+  if (!basicComplete(user)) return NextResponse.json({ error: "Complete seu nome completo e telefone (WhatsApp) para votar." }, { status: 403 });
   const key = `vote:${user.id}`;
   if ((await attempts(key, 1)) >= 20) return NextResponse.json({ error: "Muitos votos em pouco tempo. Espere um minutinho." }, { status: 429 });
   await recordAttempt(key);

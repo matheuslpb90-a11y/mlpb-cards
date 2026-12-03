@@ -39,8 +39,8 @@ export default async function AccountPage() {
 
       {!profileComplete(user) && (
         <div className="card flex flex-wrap items-center justify-between gap-3 border-amber-700 bg-amber-950/50 p-4">
-          <p>Seu cadastro está incompleto. Para comprar, confirme <strong>nome completo, CPF, telefone e endereço</strong>.</p>
-          <Link href="/completar-cadastro" className="btn-primary">Completar cadastro</Link>
+          <p>Para receber cartas em casa (compras no site e envio da caixa), complete seu <strong>CPF e endereço</strong>. Para os leilões, nome e telefone já bastam.</p>
+          <Link href="/completar-cadastro?completo=1" className="btn-primary">Completar CPF e endereço</Link>
         </div>
       )}
       <div className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm">

@@ -5,7 +5,7 @@ import { formatBRL } from "@/lib/money";
 import type { ShippingOption } from "@/lib/shipping";
 import { quoteBoxAction, requestBoxShippingAction, type Address } from "./actions";
 
-const EMPTY: Address = { name: "", cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" };
+const EMPTY: Address = { name: "", cpf: "", cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" };
 
 export function RequestShipping({ code, token, freeUnlocked, prefill }: { code: number; token: string; freeUnlocked: boolean; prefill: Partial<Address> | null }) {
   const [a, setA] = useState<Address>({ ...EMPTY, ...(prefill ?? {}) });
@@ -14,7 +14,7 @@ export function RequestShipping({ code, token, freeUnlocked, prefill }: { code: 
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const [done, setDone] = useState(false);
-  const f = (k: keyof Address) => ({ value: a[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setA({ ...a, [k]: e.target.value }) });
+  const f = (k: keyof Address) => ({ value: a[k] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement>) => setA({ ...a, [k]: e.target.value }) });
 
   async function fillCep(cep: string) {
     const d = cep.replace(/\D/g, "");
@@ -40,7 +40,8 @@ export function RequestShipping({ code, token, freeUnlocked, prefill }: { code: 
     <div className="card space-y-4 p-5">
       <h2 className="text-lg font-bold">Solicitar envio</h2>
       <div className="grid grid-cols-6 gap-2">
-        <input className="input col-span-6" placeholder="Nome de quem recebe" {...f("name")} />
+        <input className="input col-span-6 sm:col-span-4" placeholder="Nome de quem recebe" {...f("name")} />
+        <input className="input col-span-6 sm:col-span-2" placeholder="CPF" inputMode="numeric" {...f("cpf")} />
         <input className="input col-span-2" placeholder="CEP" {...f("cep")} onBlur={(e) => fillCep(e.target.value)} />
         <input className="input col-span-4" placeholder="Rua" {...f("street")} />
         <input className="input col-span-2" placeholder="Número" {...f("number")} />

@@ -7,7 +7,7 @@ import { createCheckoutLink, infinitePayEnabled } from "@/lib/infinitepay";
 import { siteUrl } from "@/lib/orders";
 import { onlyDigits } from "@/lib/money";
 
-export type Address = { name: string; cep: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string };
+export type Address = { name: string; cpf?: string; cep: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string };
 
 async function load(code: number, token: string) {
   const box = await db.box.findUnique({ where: { code }, include: { orders: true, invoices: true } });
@@ -41,6 +41,10 @@ export async function requestBoxShippingAction(
     const a = choice.address;
     if (!a.name.trim() || onlyDigits(a.cep).length !== 8 || !a.street.trim() || !a.number.trim() || !a.city.trim() || a.state.trim().length !== 2)
       return { error: "Preencha o endereço completo." };
+    a.cpf = onlyDigits(a.cpf ?? "");
+    if (a.cpf.length !== 11) return { error: "Informe o CPF de quem recebe (11 números) — é exigido pelos Correios." };
+    // guarda CPF e endereço no cadastro do cliente (conta do site ou cadastro do leilão), para as próximas vezes
+    await saveShippingProfile(box.phone, box.userId, a).catch(() => {});
     const balance = boxBalance(box);
     const options = await quoteShipping(a.cep, await boxItemCount(box.id), balance, { accumulate: false });
     const opt = options.find((o) => o.id === choice.optionId);
@@ -75,4 +79,16 @@ export async function requestBoxShippingAction(
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Não foi possível solicitar o envio." };
   }
+}
+
+/** Salva CPF e endereço informados no envio: na conta do site (se faltar) e no cadastro do cliente do leilão. */
+async function saveShippingProfile(phone: string, userId: string | null, a: Address) {
+  const addr = { cpf: a.cpf ?? "", cep: onlyDigits(a.cep), street: a.street.trim(), number: a.number.trim(), complement: a.complement.trim(), neighborhood: a.neighborhood.trim(), city: a.city.trim(), state: a.state.trim().toUpperCase() };
+  if (userId) {
+    const u = await db.user.findUnique({ where: { id: userId } });
+    if (u && (!u.cpf || !u.cep)) await db.user.update({ where: { id: userId }, data: addr });
+  }
+  const { getCustomer, saveCustomer } = await import("@/lib/customers");
+  const c = await getCustomer(phone);
+  await saveCustomer(phone, { whatsapp: c?.waPhone || undefined, name: c?.name || a.name, notes: c?.notes ?? "", ...addr });
 }

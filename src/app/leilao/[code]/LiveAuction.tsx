@@ -108,7 +108,7 @@ export function LiveAuction({ initial }: { initial: Data }) {
           </ul>
         </details>
         {!data.me.loggedIn && <p className="text-sm text-amber-300">Para votar, <Link href={`/entrar?next=/leilao/${a.code}`} className="underline">entre na sua conta</Link> (ou crie uma, é rápido).</p>}
-        {data.me.loggedIn && !data.me.canVote && <p className="text-sm text-amber-300">Para votar, <Link href="/completar-cadastro" className="underline">complete seu cadastro</Link> (telefone, CPF e endereço).</p>}
+        {data.me.loggedIn && !data.me.canVote && <p className="text-sm text-amber-300">Para votar, <Link href={`/completar-cadastro?next=/leilao/${a.code}`} className="underline">complete seu cadastro</Link> (nome completo e telefone).</p>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">

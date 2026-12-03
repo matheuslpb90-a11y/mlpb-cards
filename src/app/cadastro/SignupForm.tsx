@@ -27,13 +27,17 @@ export function SignupForm({ next }: { next: string }) {
           <label className="label">WhatsApp / Telefone</label>
           <input name="phone" required className="input" inputMode="tel" placeholder="(11) 99999-9999" />
         </div>
-        <div>
-          <label className="label">CPF</label>
-          <input name="cpf" required className="input" inputMode="numeric" placeholder="000.000.000-00" />
-        </div>
       </div>
-      <h2 className="pt-2 font-semibold">Endereço de entrega</h2>
-      <AddressFields />
+      <details className="rounded-lg border border-slate-700 p-3">
+        <summary className="cursor-pointer font-semibold">CPF e endereço de entrega <span className="text-sm font-normal text-slate-500">(opcional — pedimos só quando for enviar suas cartas)</span></summary>
+        <div className="mt-3 space-y-3">
+          <div>
+            <label className="label">CPF</label>
+            <input name="cpf" className="input" inputMode="numeric" placeholder="000.000.000-00" />
+          </div>
+          <AddressFields optional />
+        </div>
+      </details>
       {state?.error && <p className="rounded bg-red-950/60 p-2 text-sm text-red-300">{state.error}</p>}
       <button className="btn-primary w-full py-3" disabled={pending}>{pending ? "Criando…" : "Criar cadastro"}</button>
       <p className="text-center text-sm">

@@ -20,7 +20,7 @@ export default async function BoxPage({ params, searchParams }: { params: Promis
   const { box, entries, balance, threshold } = d;
   const pct = Math.min(100, Math.round((balance / threshold) * 100));
   const prefill = user && user.id === box.userId
-    ? { name: user.name, cep: user.cep, street: user.street, number: user.number, complement: user.complement, neighborhood: user.neighborhood, city: user.city, state: user.state }
+    ? { name: user.name, cpf: user.cpf, cep: user.cep, street: user.street, number: user.number, complement: user.complement, neighborhood: user.neighborhood, city: user.city, state: user.state }
     : box.addressJson ? JSON.parse(box.addressJson) : await import("@/lib/customers").then(async (m) => m.customerAddress(await m.getCustomer(box.phone)));
 
   return (

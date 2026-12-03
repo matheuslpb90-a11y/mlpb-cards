@@ -51,7 +51,7 @@ export async function saveCustomer(phone: string, data: CustomerData) {
 }
 
 /** Endereço no formato usado na caixa (envio). */
-export function customerAddress(c: { name: string; cep: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string } | null) {
+export function customerAddress(c: { name: string; cpf?: string; cep: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string } | null) {
   if (!c || !c.cep) return null;
-  return { name: c.name, cep: c.cep, street: c.street, number: c.number, complement: c.complement, neighborhood: c.neighborhood, city: c.city, state: c.state };
+  return { name: c.name, cpf: c.cpf ?? "", cep: c.cep, street: c.street, number: c.number, complement: c.complement, neighborhood: c.neighborhood, city: c.city, state: c.state };
 }

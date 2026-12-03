@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { db } from "@/lib/db";
-import { getCurrentUser, getPendingSession, profileComplete, safeNext } from "@/lib/auth";
+import { basicComplete, getCurrentUser, getPendingSession, safeNext } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { newRecoveryCodes, newTotpSecret, otpauthUrl, useRecoveryCode, verifyTotp } from "@/lib/totp";
 
@@ -32,7 +32,7 @@ export async function verify2faAction(_: { error?: string } | undefined, form: F
   await db.session.update({ where: { id: s.id }, data: { pending2fa: false, attempts: 0, expiresAt: new Date(Date.now() + 30 * 86400_000) } });
   if (s.user.role === "ADMIN") await logActivity("login", `${s.user.name} confirmou o código de duas etapas`, { id: s.user.id, name: s.user.name });
   const next = safeNext(form.get("next"));
-  if (!profileComplete(s.user)) redirect(`/completar-cadastro?next=${encodeURIComponent(next)}`);
+  if (!basicComplete(s.user)) redirect(`/completar-cadastro?next=${encodeURIComponent(next)}`);
   redirect(next);
 }
 
