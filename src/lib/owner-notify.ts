@@ -56,7 +56,8 @@ export async function notifyOwnerOrderPaid(orderId: string) {
     `🔗 ${siteUrl()}/admin/pedidos`,
   ];
   if (c.whats) {
-    const to = (c.phone || WHATSAPP_NUMBER).replace(/\D/g, "");
+    const { privateChat } = await import("./auctions");
+    const to = await privateChat((c.phone || WHATSAPP_NUMBER).replace(/\D/g, "")); // acerta o 9 extra conforme o DDD
     await sendText(to, lines.join("\n")).catch((e) => log("erro-aviso-dono", { canal: "whatsapp", pedido: o.code, error: String(e) }));
   }
   if (c.mail && c.email && emailConfigured()) {

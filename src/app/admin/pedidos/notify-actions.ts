@@ -22,7 +22,12 @@ export async function testOwnerNotifyAction() {
   const msg = "🛒 *Teste de aviso de compra* — quando alguém pagar um pedido no site, o aviso chega assim, com o nome do cliente, as cartas, o envio e o total. ✅";
   const res: string[] = [];
   if (c.whats) {
-    try { await sendText((c.phone || WHATSAPP_NUMBER).replace(/\D/g, ""), msg); res.push("WhatsApp enviado ✅"); } catch (e) { res.push(`WhatsApp falhou: ${String(e).slice(0, 120)}`); }
+    try {
+      const { privateChat } = await import("@/lib/auctions");
+      const to = await privateChat((c.phone || WHATSAPP_NUMBER).replace(/\D/g, ""));
+      await sendText(to, msg);
+      res.push(`WhatsApp enviado para +${to} ✅`);
+    } catch (e) { res.push(`WhatsApp falhou: ${String(e).slice(0, 120)}`); }
   }
   if (c.mail) {
     if (!c.email) res.push("E-mail: informe o endereço");
