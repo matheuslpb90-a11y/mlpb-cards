@@ -53,3 +53,11 @@ export async function saveLeilomaniaProfileAction(url: string, refUrl = "") {
   revalidatePath("/admin/leiloes/leilomania");
   return { ok: "Link salvo ✔" };
 }
+
+/** Liga/desliga os avisos automáticos no grupo (1h antes e no início dos leilões da Leilomania). */
+export async function toggleLeilomaniaNotifyAction(on: boolean) {
+  await requireAdmin();
+  await db.setting.upsert({ where: { key: "lmNotify" }, create: { key: "lmNotify", value: on ? "on" : "off" }, update: { value: on ? "on" : "off" } });
+  revalidatePath("/admin/leiloes/leilomania");
+  return { ok: true };
+}

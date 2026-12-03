@@ -465,6 +465,7 @@ export async function runSchedule() {
   await import("./points").then((p) => p.remindExpiring()).catch(() => {});
   await import("./referrals").then((r) => r.payReferralStays()).catch(() => {});
   await remindOverdueInvoices().catch((e) => log("erro-lembrete", { error: String(e) }));
+  await import("./leilomania-notify").then((m) => m.leilomaniaNotifyTick()).catch((e) => log("erro-leilomania-aviso", { error: String(e) }));
   await import("./games").then((g) => g.gamesTick()).catch((e) => log("erro-jogos", { error: String(e) }));
   await import("./point-auctions").then((p) => p.closePointAuctions()).catch((e) => log("erro-leilao-pontos", { error: String(e) }));
   for (const a of toClose) {
