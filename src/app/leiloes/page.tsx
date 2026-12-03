@@ -8,13 +8,15 @@ import { PhotoGallery } from "@/components/PhotoGallery";
 import { SafeImg } from "@/components/SafeImg";
 import { LmItemsCarousel } from "@/components/LmItemsCarousel";
 import { WhatsIcon } from "@/components/SocialIcons";
+import { WebAuctionsSection } from "./WebAuctionsSection";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Leilões — MLPB Cards", description: "Leilões ativos e próximos no grupo de WhatsApp da MLPB Cards e na Leilomania." };
 
 const badge = (live: boolean) => (live ? "bg-green-950/60 text-green-300" : "bg-brand/20 text-brand");
 
-export default async function AuctionsPage() {
+export default async function AuctionsPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+  const { aba } = await searchParams;
   await runSchedule().catch(() => {});
   const now = new Date();
   const include = { lots: { orderBy: { position: "asc" }, include: { items: { select: { imageUrl: true } } } } } as const;
@@ -64,6 +66,8 @@ export default async function AuctionsPage() {
         <p className="text-slate-600">Leilões ativos e próximos no nosso grupo do WhatsApp e na Leilomania.</p>
         <p className="text-sm text-slate-500">Primeira vez? Veja <Link href="/grupo" className="text-brand underline">como funcionam os leilões do grupo</Link> e o programa <Link href="/pontos" className="text-brand underline">MLPB Points</Link> — arremates também dão pontos.</p>
       </div>
+
+      <WebAuctionsSection tab={aba} />
 
       {/* Grupo do WhatsApp */}
       <section className="space-y-3">

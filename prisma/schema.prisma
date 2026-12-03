@@ -27,6 +27,8 @@ model User {
   totpSecret   String    @default("") // verificação em duas etapas (aplicativo autenticador)
   totpEnabled  Boolean   @default(false)
   recoveryJson String    @default("[]") // códigos de recuperação (hash)
+  waOptIn      Boolean   @default(true) // aceita avisos de leilão no WhatsApp
+  unpaidCount  Int       @default(0) // arremates não pagos no prazo (leilão do site)
   createdAt    DateTime  @default(now())
   sessions     Session[]
   orders       Order[]
@@ -207,6 +209,7 @@ model Invoice {
   code           Int       @unique
   token          String    @default("") // segredo do link /fatura/[code]?t=... (vazio = invoice antiga)
   auctionId      String?
+  webAuctionId   String? // leilão do site (votação no site)
   auction        Auction?  @relation(fields: [auctionId], references: [id], onDelete: SetNull)
   phone          String
   name           String    @default("")
@@ -534,4 +537,103 @@ model CustomSetCard {
   name     String
   imageUrl String    @default("")
   position Int       @default(0)
+}
+
+
+// ---------- Leilão do site: votação em 5 valores fixos, só no site ----------
+model WebAuction {
+  id          String           @id @default(cuid())
+  code        Int              @unique
+  title       String
+  description String           @default("")
+  coverUrl    String           @default("")
+  opensAt     DateTime
+  endsAt      DateTime
+  // DRAFT | SCHEDULED | OPEN | ENDED | CANCELLED
+  status      String           @default("DRAFT")
+  createdBy   String           @default("")
+  notified1h  Boolean          @default(false)
+  notified10m Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  items       WebAuctionItem[]
+
+  @@index([status, opensAt])
+}
+
+model WebAuctionItem {
+  id              String          @id @default(cuid())
+  auctionId       String
+  auction         WebAuction      @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  position        Int             @default(0)
+  cardId          String? // carta do estoque (opcional)
+  name            String
+  setName         String          @default("")
+  number          String          @default("")
+  condition       String          @default("NM")
+  language        String          @default("Português")
+  finish          String          @default("Normal")
+  firstEdition    Boolean         @default(false)
+  note            String          @default("")
+  imagesJson      String          @default("[]")
+  marketCents     Int             @default(0)
+  marketSource    String          @default("") // myp | liga | manual
+  marketUrl       String          @default("") // link da carta na fonte (ex.: MYP)
+  ligaCents       Int? // valor da Liga digitado à mão
+  marketFetchedAt DateTime?
+  pricesJson      String          @default("[]") // 5 valores em centavos (foto do preço)
+  currentIndex    Int             @default(-1) // -1 = sem votos
+  leaderUserId    String?
+  endsAt          DateTime
+  // OPEN | SOLD | UNSOLD | PAYMENT_EXPIRED | CANCELLED
+  status          String          @default("OPEN")
+  winnerUserId    String?
+  winningCents    Int?
+  wonAt           DateTime?
+  invoiceId       String?
+  endingNotified  Boolean         @default(false) // aviso da lista de desejos
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  votes           WebAuctionVote[]
+
+  @@index([auctionId])
+  @@index([status, endsAt])
+}
+
+model WebAuctionVote {
+  id         String         @id @default(cuid())
+  itemId     String
+  item       WebAuctionItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  userId     String
+  priceIndex Int
+  priceCents Int
+  createdAt  DateTime       @default(now())
+  voidedAt   DateTime?
+  voidedBy   String?
+
+  @@index([itemId])
+  @@index([userId])
+}
+
+model WebAuctionWatch {
+  userId    String
+  itemId    String
+  createdAt DateTime @default(now())
+
+  @@id([userId, itemId])
+}
+
+// Avisos para o bot (WhatsApp): gravados junto com a mudança e enviados por um job, com nova tentativa.
+model NotificationOutbox {
+  id            String    @id @default(cuid()) // event_id
+  type          String
+  payloadJson   String
+  status        String    @default("PENDING") // PENDING | SENT | FAILED
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String    @default("")
+  createdAt     DateTime  @default(now())
+  sentAt        DateTime?
+
+  @@index([status, nextAttemptAt])
 }

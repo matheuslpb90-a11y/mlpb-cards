@@ -420,7 +420,7 @@ export async function remindOverdueInvoices() {
   const now = new Date();
   const due = await db.invoice.findMany({
     // só os que venceram nos últimos 3 dias (não manda para invoices antigos esquecidos)
-    where: { status: "PENDENTE", remindedAt: null, dueAt: { lt: now, gt: new Date(now.getTime() - 3 * 86400_000) } },
+    where: { status: "PENDENTE", remindedAt: null, webAuctionId: null, dueAt: { lt: now, gt: new Date(now.getTime() - 3 * 86400_000) } },
     include: { auction: true },
     take: 20,
   });
@@ -465,6 +465,9 @@ export async function runSchedule() {
   await import("./points").then((p) => p.remindExpiring()).catch(() => {});
   await import("./referrals").then((r) => r.payReferralStays()).catch(() => {});
   await remindOverdueInvoices().catch((e) => log("erro-lembrete", { error: String(e) }));
+  // leilão do site (votação no site): abrir/encerrar/invoices/prazos e envio dos avisos
+  await import("./web-auction/core").then((m) => m.webAuctionTick()).catch((e) => log("erro-leilao-site", { error: String(e) }));
+  await import("./web-auction/outbox").then((m) => m.processOutbox()).catch((e) => log("erro-leilao-site", { error: String(e) }));
   await import("./leilomania-notify").then((m) => m.leilomaniaNotifyTick()).catch((e) => log("erro-leilomania-aviso", { error: String(e) }));
   await import("./games").then((g) => g.gamesTick()).catch((e) => log("erro-jogos", { error: String(e) }));
   await import("./point-auctions").then((p) => p.closePointAuctions()).catch((e) => log("erro-leilao-pontos", { error: String(e) }));
@@ -493,7 +496,7 @@ export async function markInvoicePaid(code: number, info: { transactionNsu?: str
   await import("./points")
     .then(({ creditPurchase }) => creditPurchase(inv.phone, inv.name, inv.totalCents, "LEILAO", `INV-${inv.code}`, `Invoice #${inv.code}`))
     .catch(() => {});
-  if (!info.silent) sendText(inv.phone, `✅ Pagamento do invoice #${inv.code} confirmado! Obrigado pela compra na MLPB Cards. 🧡${await boxNote(box?.id)}`).catch(() => {});
+  if (!info.silent) sendText(await privateChat(inv.phone), `✅ Pagamento do invoice #${inv.code} confirmado! Obrigado pela compra na MLPB Cards. 🧡${await boxNote(box?.id)}`).catch(() => {});
   return updated;
 }
 
