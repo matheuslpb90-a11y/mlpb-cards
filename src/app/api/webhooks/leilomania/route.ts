@@ -19,7 +19,8 @@ export async function POST(req: Request) {
       const group = (await db.setting.findUnique({ where: { key: "botGroupId" } }))?.value;
       if (!group) return;
       const { whapiEnabled, whapiTextEx } = await import("@/lib/whapi");
-      if (body?.shouldTagEveryone && cfg.tagEveryone && whapiEnabled()) {
+      // marca todos só no INÍCIO do leilão (o fim é avisado pelo próprio bot, 15 min antes de acabar)
+      if (type === "starting" && cfg.tagEveryone && whapiEnabled()) {
         // marca todos sem mostrar os @ (igual ao !all)
         const { groupInfo } = await import("@/lib/moderation");
         const { WHATSAPP_NUMBER } = await import("@/lib/whatsapp");
