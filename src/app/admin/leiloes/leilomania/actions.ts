@@ -61,3 +61,23 @@ export async function toggleLeilomaniaNotifyAction(on: boolean) {
   revalidatePath("/admin/leiloes/leilomania");
   return { ok: true };
 }
+
+export async function newLmHookKeyAction() {
+  await requireAdmin();
+  const { newLmHookKey } = await import("@/lib/leilomania-webhook");
+  await newLmHookKey();
+  await logActivity("auction_saved", "Gerou nova chave do aviso da Leilomania");
+  revalidatePath("/admin/leiloes/leilomania");
+  return { ok: true };
+}
+
+export async function saveLmHookPrefsAction(types: string[], tagEveryone: boolean) {
+  await requireAdmin();
+  const { getLmHookConfig, saveLmHookConfig, LM_EVENT_TYPES } = await import("@/lib/leilomania-webhook");
+  const c = await getLmHookConfig();
+  c.types = types.filter((t) => LM_EVENT_TYPES.some((x) => x.key === t));
+  c.tagEveryone = tagEveryone;
+  await saveLmHookConfig(c);
+  revalidatePath("/admin/leiloes/leilomania");
+  return { ok: true };
+}

@@ -20,6 +20,9 @@ async function getJson<T>(path: string): Promise<T> {
 export async function leilomaniaNotifyTick() {
   const off = await db.setting.findUnique({ where: { key: "lmNotify" } });
   if (off?.value === "off") return;
+  // com os avisos oficiais da Leilomania configurados, eles mandam lembretes/início — não duplica
+  const hook = await import("./leilomania-webhook").then((m) => m.getLmHookConfig()).catch(() => null);
+  if (hook?.key) return;
   const group = (await db.setting.findUnique({ where: { key: "botGroupId" } }))?.value;
   if (!group) return;
   const links = await leilomaniaLinks();
