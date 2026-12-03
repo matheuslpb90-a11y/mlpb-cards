@@ -37,7 +37,12 @@ export function OwnerNotifyBox({ initial, emailReady, botNumber }: { initial: C;
           )}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-primary" disabled={pending} onClick={() => run(() => saveOwnerNotifyAction(c))}>Salvar</button>
-            <button type="button" className="btn-outline" disabled={pending} onClick={() => run(testOwnerNotifyAction)}>Enviar teste</button>
+            <button type="button" className="btn-outline" disabled={pending} onClick={() => run(async () => {
+              // salva o que está na tela antes de testar (senão o teste usa o número antigo)
+              const saved = await saveOwnerNotifyAction(c);
+              if (saved.error) return saved;
+              return testOwnerNotifyAction();
+            })}>Salvar e enviar teste</button>
           </div>
           {msg && <p className="text-green-300">{msg}</p>}
         </>
