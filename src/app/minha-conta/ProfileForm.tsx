@@ -13,7 +13,7 @@ export function ProfileForm({ user, next, submitLabel = "Salvar", full = false }
       {next && <input type="hidden" name="next" value={next} />}
       <div className="grid gap-3 sm:grid-cols-3">
         <div><label className="label">Nome completo</label><input name="name" defaultValue={user.name} className="input" required /></div>
-        <div><label className="label">Telefone (WhatsApp)</label><input name="phone" defaultValue={user.phone} className="input" required /></div>
+        <div><label className="label">WhatsApp (com DDD)</label><input name="phone" defaultValue={user.phone} className="input" inputMode="tel" placeholder="(11) 99999-9999" required /></div>
         <div><label className="label">CPF{!full && <span className="text-xs text-slate-500"> (para envios)</span>}</label><input name="cpf" defaultValue={user.cpf} className="input" required={full} /></div>
       </div>
       <AddressFields defaults={user} optional={!full} />

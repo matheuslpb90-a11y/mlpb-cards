@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
-import { MetaForm } from "./MetaForm";
+import { NewAuctionButton } from "./NewAuctionButton";
 import { GroupPrefsBox } from "./GroupPrefsBox";
 import { GROUP_PREF_LABELS, getGroupPrefs } from "@/lib/web-auction/outbox";
 import { WA_STATUS, auctionsEnabled } from "@/lib/web-auction/flag";
@@ -17,14 +17,12 @@ export default async function WebAuctionsAdmin() {
     getGroupPrefs(),
     db.invoice.findMany({ where: { webAuctionId: { not: null }, status: "PENDENTE" }, select: { totalCents: true, dueAt: true } }),
   ]);
-  const now = new Date();
-  const tomorrow = new Date(now.getTime() + 86400_000);
-  const d = (x: Date) => new Date(x.getTime() - 3 * 3600_000).toISOString();
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">🗳️ Leilões no site (votação por valores fixos)</h1>
-        <Link href="/admin/leiloes" className="btn-outline ml-auto text-sm">← Leilões por enquete no WhatsApp</Link>
+        <NewAuctionButton />
+        <Link href="/admin/leiloes" className="btn-outline text-sm">← Leilões por enquete no WhatsApp</Link>
       </div>
       {!auctionsEnabled() && (
         <p className="rounded bg-amber-950/50 p-3 text-sm text-amber-200">🔒 <b>Modo teste:</b> só admins veem os leilões do site. Para abrir ao público, coloque <code>AUCTIONS_ENABLED=1</code> nas variáveis da Vercel e faça o Redeploy.</p>
@@ -50,8 +48,7 @@ export default async function WebAuctionsAdmin() {
         {!list.length && <p className="card p-6 text-center text-sm text-slate-500">Nenhum leilão no site ainda.</p>}
       </div>
 
-      <h2 className="text-lg font-bold">➕ Novo leilão</h2>
-      <MetaForm initial={{ title: "", description: "", coverUrl: "", startNow: false, startDate: d(tomorrow).slice(0, 10), startTime: "20:00", durationHours: 72, endDate: d(tomorrow).slice(0, 10), endTime: "22:00" }} />
+
       <GroupPrefsBox initial={prefs} labels={GROUP_PREF_LABELS} />
     </div>
   );

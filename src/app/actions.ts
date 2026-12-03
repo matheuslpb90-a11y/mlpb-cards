@@ -17,7 +17,7 @@ const signupSchema = z.object({
   name: z.string().trim().min(3, "Informe seu nome completo").refine((n) => n.split(/\s+/).length >= 2, "Informe nome e sobrenome"),
   email: z.string().trim().toLowerCase().email("E-mail inválido"),
   password: z.string().min(8, "A senha deve ter pelo menos 8 caracteres"),
-  phone: z.string().transform(onlyDigits).pipe(z.string().min(10, "Telefone inválido")),
+  phone: z.string().transform(onlyDigits).pipe(z.string().min(10, "WhatsApp inválido (coloque o DDD)")),
   // CPF e endereço são opcionais no cadastro: só são exigidos para pagar uma compra com envio ou pedir o envio da caixa
   cpf: z.string().default("").transform(onlyDigits).refine((s) => s === "" || s.length === 11, "CPF deve ter 11 dígitos"),
   cep: z.string().default("").transform(onlyDigits).refine((s) => s === "" || s.length === 8, "CEP deve ter 8 dígitos"),

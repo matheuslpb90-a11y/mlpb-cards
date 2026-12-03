@@ -6,7 +6,7 @@ import { formatBRL } from "@/lib/money";
 import { toBrtParts } from "@/lib/auction-draft";
 import { ITEM_STATUS, WA_STATUS } from "@/lib/web-auction/flag";
 import { MetaForm } from "../MetaForm";
-import { AuctionButtons, ItemActions, NewItem, VoidVoteButton } from "./Controls";
+import { AuctionButtons, ItemActions, ItemsToolbar, VoidVoteButton } from "./Controls";
 
 export const dynamic = "force-dynamic";
 const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -32,13 +32,12 @@ export default async function WebAuctionEditor({ params }: { params: Promise<{ i
         <span className="rounded bg-slate-100 px-2 py-0.5 text-sm">{WA_STATUS[a.status]}</span>
         {a.status !== "DRAFT" && <Link href={`/leilao/${a.code}`} target="_blank" className="text-sm text-brand underline">ver no site ↗</Link>}
       </div>
-      <AuctionButtons id={a.id} status={a.status} />
       <MetaForm id={a.id} locked={!editable} initial={{ title: a.title, description: a.description, coverUrl: a.coverUrl, startNow: false, startDate: o.date, startTime: o.time, durationHours: null, endDate: e.date, endTime: e.time }} />
 
-      <div className="flex items-center gap-3">
-        <h2 className="text-lg font-bold">Cartas ({a.items.length})</h2>
-        {editable && <NewItem auctionId={a.id} />}
-      </div>
+      <section className="card space-y-3 p-4">
+        <p className="flex items-center gap-2 text-sm font-black tracking-wide"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-red-600 text-white">🃏</span>ITENS DO LEILÃO</p>
+        {editable ? <ItemsToolbar auctionId={a.id} count={a.items.length} /> : <p className="text-sm text-slate-400">{a.items.length} itens · com o leilão aberto não dá para adicionar cartas.</p>}
+      </section>
       <div className="space-y-3">
         {a.items.map((it) => {
           const p = prices(it.pricesJson);
@@ -77,7 +76,10 @@ export default async function WebAuctionEditor({ params }: { params: Promise<{ i
             </div>
           );
         })}
-        {!a.items.length && <p className="card p-6 text-center text-slate-500">Nenhuma carta ainda.</p>}
+        {!a.items.length && <div className="card p-8 text-center text-slate-500"><p className="text-4xl">🗃️</p><p className="font-semibold">Nenhum item adicionado ainda</p><p className="text-xs">Adicione pelo menos uma carta para publicar o leilão.</p></div>}
+      </div>
+      <div className="sticky bottom-0 z-30 -mx-4 border-t border-slate-700 bg-black/90 px-4 py-3 backdrop-blur">
+        <AuctionButtons id={a.id} status={a.status} />
       </div>
     </div>
   );

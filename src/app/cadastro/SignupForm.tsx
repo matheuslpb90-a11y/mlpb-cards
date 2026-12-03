@@ -24,8 +24,8 @@ export function SignupForm({ next }: { next: string }) {
           <input name="password" type="password" required minLength={8} className="input" autoComplete="new-password" />
         </div>
         <div>
-          <label className="label">WhatsApp / Telefone</label>
-          <input name="phone" required className="input" inputMode="tel" placeholder="(11) 99999-9999" />
+          <label className="label">WhatsApp <span className="text-xs font-normal text-slate-500">(com DDD — é por ele que avisamos dos leilões e pedidos)</span></label>
+          <input name="phone" required className="input" inputMode="tel" autoComplete="tel" placeholder="WhatsApp: (11) 99999-9999" />
         </div>
       </div>
       <details className="rounded-lg border border-slate-700 p-3">

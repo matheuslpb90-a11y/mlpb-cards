@@ -4,7 +4,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CONDITIONS, FINISHES, LANGUAGES } from "@/lib/catalog";
-import { mypMarketAction, saveItemAction, searchStockAction, type ItemInput } from "../actions";
+import { mypMarketAction, saveItemAction, type ItemInput } from "../actions";
+import { CardLookup } from "@/components/admin/CardLookup";
 import { ligaUrl } from "@/lib/price-links";
 
 const STEPS = [8000, 9000, 10000, 11500, 13000];
@@ -18,8 +19,6 @@ const EMPTY: ItemInput = { name: "", setName: "", number: "", condition: "NM", l
 export function ItemEditor({ auctionId, initial, onDone }: { auctionId: string; initial?: ItemInput; onDone?: () => void }) {
   const [x, setX] = useState<ItemInput>(initial ?? EMPTY);
   const [priceTxt, setPriceTxt] = useState<string[]>((initial?.prices?.length ? initial.prices : []).map(toBRL));
-  const [q, setQ] = useState("");
-  const [found, setFound] = useState<Awaited<ReturnType<typeof searchStockAction>>>([]);
   const [msg, setMsg] = useState("");
   const [mypInfo, setMypInfo] = useState(initial?.marketUrl ? { url: initial.marketUrl, label: "carta na MYP" } : null);
   const [pending, start] = useTransition();
@@ -30,12 +29,6 @@ export function ItemEditor({ auctionId, initial, onDone }: { auctionId: string; 
     setPriceTxt(ladder(m).map(toBRL));
   };
 
-  const pick = (c: (typeof found)[number]) => {
-    setX((p) => ({ ...p, cardId: c.id, name: c.name, setName: c.setName, number: c.number, condition: c.condition, language: c.language, finish: c.finish, images: c.imageUrl ? [c.imageUrl] : p.images }));
-    setFound([]);
-    setQ("");
-    fetchMyp(c.name, c.number, c.language, c.finish);
-  };
   const fetchMyp = (name = x.name, number = x.number, lang = x.language, finish = x.finish) =>
     start(async () => {
       setMsg("Buscando na MYP…");
@@ -64,21 +57,14 @@ export function ItemEditor({ auctionId, initial, onDone }: { auctionId: string; 
   return (
     <div className="card space-y-3 border-brand/40 p-4 text-sm">
       {!initial && (
-        <div className="relative">
-          <input className="input" placeholder="🔎 Buscar carta no seu estoque (nome, número ou coleção)…" value={q}
-            onChange={(e) => { setQ(e.target.value); if (e.target.value.length >= 2) start(async () => setFound(await searchStockAction(e.target.value))); else setFound([]); }} />
-          {found.length > 0 && (
-            <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border bg-black">
-              {found.map((c) => (
-                <button key={c.id} type="button" onClick={() => pick(c)} className="flex w-full items-center gap-2 p-2 text-left hover:bg-white/10">
-                  {c.imageUrl && <img src={c.imageUrl} alt="" className="h-10 w-7 rounded object-cover" />}
-                  <span className="flex-1">{c.name} <span className="text-slate-400">· {c.setName} {c.number} · {c.condition} · {c.language} · {c.finish}</span></span>
-                  <span className="text-xs text-slate-500">estoque {c.stock}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          <p className="mt-1 text-xs text-slate-500">Ou preencha à mão abaixo (carta fora do estoque).</p>
+        <div className="space-y-1">
+          <p className="font-semibold">🔎 Buscar carta</p>
+          <CardLookup defaultLanguage={x.language} onPick={(r) => {
+            setX((p) => ({ ...p, cardId: null, name: r.name, setName: r.setName, number: r.number, language: r.language || p.language, images: r.imageUrl ? [r.imageUrl] : p.images }));
+            if (r.marketCents) { setMarket(r.marketCents, "myp"); setX((p) => ({ ...p, marketUrl: r.marketLink ?? "" })); setMypInfo({ url: r.marketLink ?? "", label: "carta na MYP" }); }
+            else fetchMyp(r.name, r.number, r.language || x.language, x.finish);
+          }} />
+          <p className="text-xs text-slate-500">Escolha a carta acima (o link “Liga ↗” de cada resultado abre o preço na Liga) ou preencha à mão.</p>
         </div>
       )}
       <div className="grid gap-2 sm:grid-cols-3">

@@ -1,9 +1,11 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
+
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ItemEditor } from "./ItemEditor";
-import { deleteItemAction, itemCommandAction, publishWebAuctionAction, voidVoteAction, webAuctionCommandAction, type ItemInput } from "../actions";
+import { addFromStockAction, deleteItemAction, importItemsAction, itemCommandAction, publishWebAuctionAction, searchStockAction, voidVoteAction, webAuctionCommandAction, type ItemInput } from "../actions";
 
 export function AuctionButtons({ id, status }: { id: string; status: string }) {
   const [msg, setMsg] = useState("");
@@ -68,7 +70,90 @@ export function VoidVoteButton({ voteId }: { voteId: string }) {
   );
 }
 
-export function NewItem({ auctionId }: { auctionId: string }) {
-  const [open, setOpen] = useState(false);
-  return open ? <ItemEditor auctionId={auctionId} onDone={() => setOpen(false)} /> : <button className="btn-primary" onClick={() => setOpen(true)}>➕ Adicionar carta</button>;
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="card max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-b-none p-0 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 flex items-center gap-3 bg-gradient-to-r from-orange-600 to-red-600 px-4 py-3 text-white">
+          <span className="text-lg font-bold">{title}</span>
+          <button className="ml-auto text-2xl" onClick={onClose} aria-label="Fechar">✕</button>
+        </div>
+        <div className="p-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Barra “Itens do leilão”: 📚 Coleção (estoque) · ♻️ Importar (lista) · ＋ Adicionar (busca no catálogo). */
+export function ItemsToolbar({ auctionId, count }: { auctionId: string; count: number }) {
+  const [open, setOpen] = useState<"" | "colecao" | "importar" | "adicionar">("");
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Awaited<ReturnType<typeof searchStockAction>>>([]);
+  const [sel, setSel] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [msg, setMsg] = useState("");
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const close = () => { setOpen(""); setMsg(""); setSel([]); setFound([]); setQ(""); };
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-slate-400">{count} {count === 1 ? "item" : "itens"}</span>
+        <span className="ml-auto flex flex-wrap gap-2">
+          <button className="rounded-full border border-teal-500 px-4 py-1.5 text-sm font-bold text-teal-300" onClick={() => setOpen("colecao")}>📚 Coleção</button>
+          <button className="rounded-full border border-orange-500 px-4 py-1.5 text-sm font-bold text-orange-300" onClick={() => setOpen("importar")}>♻️ Importar</button>
+          <button className="rounded-full bg-gradient-to-r from-orange-500 to-red-600 px-4 py-1.5 text-sm font-bold text-white" onClick={() => setOpen("adicionar")}>＋ Adicionar</button>
+        </span>
+      </div>
+      {open === "adicionar" && (
+        <Modal title="＋ Adicionar carta" onClose={close}>
+          <ItemEditor auctionId={auctionId} onDone={close} />
+        </Modal>
+      )}
+      {open === "colecao" && (
+        <Modal title="📚 Do seu estoque" onClose={close}>
+          <input className="input" autoFocus placeholder="Buscar no estoque (nome, número ou coleção)…" value={q}
+            onChange={(e) => { setQ(e.target.value); if (e.target.value.trim().length >= 2) start(async () => setFound(await searchStockAction(e.target.value))); else setFound([]); }} />
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {found.map((c) => {
+              const on = sel.includes(c.id);
+              return (
+                <button key={c.id} type="button" onClick={() => setSel(on ? sel.filter((x) => x !== c.id) : [...sel, c.id])}
+                  className={`rounded-lg border-2 p-1 text-left text-xs ${on ? "border-brand bg-brand/10" : "border-transparent hover:border-slate-500"}`}>
+                  {c.imageUrl ? <img src={c.imageUrl} alt="" className="aspect-[63/88] w-full rounded object-cover" /> : <div className="flex aspect-[63/88] items-center justify-center rounded bg-black/40">🃏</div>}
+                  <span className="block truncate font-semibold">{on ? "✓ " : ""}{c.name}</span>
+                  <span className="block truncate text-slate-400">{c.setName} {c.number}</span>
+                  <span className="block truncate text-slate-500">{c.condition} · {c.language} · {c.finish} · estoque {c.stock}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="sticky bottom-0 mt-3 flex items-center gap-2 bg-[#141414] py-2">
+            <span className="text-sm text-slate-400">{sel.length} selecionada(s)</span>
+            <button className="btn-primary ml-auto" disabled={pending || !sel.length} onClick={() => start(async () => {
+              setMsg("Adicionando e buscando os preços na MYP…");
+              const r = await addFromStockAction(auctionId, sel);
+              setMsg("error" in r && r.error ? r.error : (r as { ok: string }).ok);
+              setSel([]); router.refresh();
+            })}>Adicionar selecionadas</button>
+          </div>
+          {msg && <p className="text-sm text-green-300">{msg}</p>}
+        </Modal>
+      )}
+      {open === "importar" && (
+        <Modal title="♻️ Importar lista" onClose={close}>
+          <p className="text-sm text-slate-400">Uma carta por linha: <b>Nome; número; valor de mercado; condição; idioma; tipo</b>. Só o nome é obrigatório — sem valor, o site busca na MYP.</p>
+          <textarea className="input mt-2 font-mono text-sm" rows={8} placeholder={"Charizard ex; 199/165; 850; NM; Português; Foil\nPikachu; 58/102\nUmbreon VMAX; 215/203; ; NM; Inglês"} value={text} onChange={(e) => setText(e.target.value)} />
+          <button className="btn-primary mt-2" disabled={pending || !text.trim()} onClick={() => start(async () => {
+            setMsg("Importando…");
+            const r = await importItemsAction(auctionId, text);
+            setMsg("error" in r && r.error ? r.error : (r as { ok: string }).ok);
+            if (!("error" in r)) setText("");
+            router.refresh();
+          })}>Importar</button>
+          {msg && <p className="mt-2 text-sm text-green-300">{msg}</p>}
+        </Modal>
+      )}
+    </>
+  );
 }

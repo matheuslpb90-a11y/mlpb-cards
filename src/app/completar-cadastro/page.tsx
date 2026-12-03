@@ -14,7 +14,7 @@ export default async function CompleteProfilePage({ searchParams }: { searchPara
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold">Complete seu cadastro</h1>
       <p className="text-sm text-slate-500">
-        Olá{user.name ? `, ${user.name.split(" ")[0]}` : ""}! {completo ? <>Para comprar e receber suas cartas, confirme seu <strong>nome completo</strong>, <strong>CPF</strong>, <strong>telefone (WhatsApp)</strong> e <strong>endereço</strong>.</> : <>Confirme seu <strong>nome completo</strong> e <strong>telefone (WhatsApp)</strong>. CPF e endereço só serão pedidos quando você for receber suas cartas.</>}
+        Olá{user.name ? `, ${user.name.split(" ")[0]}` : ""}! {completo ? <>Para comprar e receber suas cartas, confirme seu <strong>nome completo</strong>, <strong>CPF</strong>, <strong>WhatsApp</strong> e <strong>endereço</strong>.</> : <>Confirme seu <strong>nome completo</strong> e <strong>WhatsApp</strong>. CPF e endereço só serão pedidos quando você for receber suas cartas.</>}
       </p>
       <div className="card p-6">
         <ProfileForm user={user} next={go} submitLabel="Salvar e continuar" full={!!completo} />

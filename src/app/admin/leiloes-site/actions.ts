@@ -198,3 +198,88 @@ export async function saveGroupPrefsAction(p: GroupPrefs) {
   refresh();
   return { ok: true };
 }
+
+/** “+ Novo leilão”: cria um rascunho e abre a tela única de edição. */
+export async function quickCreateAction() {
+  const admin = await requireAdmin();
+  const last = await db.webAuction.findFirst({ orderBy: { code: "desc" }, select: { code: true } });
+  const code = (last?.code ?? 0) + 1;
+  const opensAt = new Date(Date.now() + 24 * 3600_000);
+  const a = await db.webAuction.create({ data: { code, title: `${code}º Leilão MLPB Cards`, opensAt, endsAt: new Date(opensAt.getTime() + 72 * 3600_000), createdBy: admin.id } });
+  return { id: a.id };
+}
+
+async function mypFor(name: string, number: string, language: string, finish: string) {
+  try {
+    const { mypFind, mypPrice } = await import("@/lib/myp");
+    const list = await mypFind(name, number);
+    const best = list.map((c) => ({ c, p: mypPrice(c, language, finish) })).find((x) => x.p);
+    return best?.p ? { cents: best.p.cents, url: best.c.link, image: best.c.imageUrl } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** “📚 Coleção”: adiciona cartas do estoque de uma vez (preço da MYP; se não tiver, o preço da loja). */
+export async function addFromStockAction(auctionId: string, cardIds: string[]) {
+  await requireAdmin();
+  const a = await db.webAuction.findUnique({ where: { id: auctionId } });
+  if (!a || !["DRAFT", "SCHEDULED"].includes(a.status)) return { error: "Só antes de o leilão abrir." };
+  const cards = await db.card.findMany({ where: { id: { in: cardIds.slice(0, 60) } } });
+  let pos = await db.webAuctionItem.count({ where: { auctionId } });
+  let noPrice = 0;
+  for (let k = 0; k < cards.length; k += 6) {
+    const chunk = cards.slice(k, k + 6);
+    const prices = await Promise.all(chunk.map((c) => mypFor(c.name, c.number, c.language, c.finish)));
+    for (let j = 0; j < chunk.length; j++) {
+      const c = chunk[j], m = prices[j];
+      const market = m?.cents ?? c.priceCents;
+      if (!m) noPrice++;
+      await db.webAuctionItem.create({
+        data: {
+          auctionId, position: pos++, cardId: c.id, name: c.name, setName: c.setName, number: c.number, condition: c.condition, language: c.language, finish: c.finish,
+          imagesJson: JSON.stringify([c.imageUrl || m?.image].filter(Boolean)), marketCents: market, marketSource: m ? "myp" : "manual", marketUrl: m?.url ?? "",
+          marketFetchedAt: new Date(), pricesJson: JSON.stringify(priceLadder(market)), endsAt: a.endsAt,
+        },
+      });
+    }
+  }
+  refresh(auctionId);
+  return { ok: `✔ ${cards.length} carta(s) adicionada(s)${noPrice ? ` · ${noPrice} sem preço na MYP (usei o preço da loja — confira)` : ""}.` };
+}
+
+/**
+ * “♻️ Importar”: uma carta por linha → Nome; número; valor de mercado (opcional); condição; idioma; tipo
+ * Ex.: Charizard ex; 199/165; 850; NM; Português; Foil
+ */
+export async function importItemsAction(auctionId: string, text: string) {
+  await requireAdmin();
+  const a = await db.webAuction.findUnique({ where: { id: auctionId } });
+  if (!a || !["DRAFT", "SCHEDULED"].includes(a.status)) return { error: "Só antes de o leilão abrir." };
+  const { CONDITIONS, FINISHES, LANGUAGES } = await import("@/lib/catalog");
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 100);
+  let pos = await db.webAuctionItem.count({ where: { auctionId } });
+  let ok = 0;
+  const bad: string[] = [];
+  for (const line of lines) {
+    const [name = "", number = "", market = "", cond = "", lang = "", fin = ""] = line.split(/[;\t|]/).map((s) => s.trim());
+    if (!name) { bad.push(line); continue; }
+    const condition = CONDITIONS.find((c) => c.value.toLowerCase() === cond.toLowerCase())?.value ?? "NM";
+    const language = LANGUAGES.find((l) => l.value.toLowerCase().startsWith(lang.toLowerCase()) && lang)?.value ?? "Português";
+    const finish = (FINISHES as readonly string[]).find((f) => f.toLowerCase() === fin.toLowerCase()) ?? "Normal";
+    let cents = Math.round(Number(market.replace(/[^\d,.]/g, "").replace(/\.(?=\d{3})/g, "").replace(",", ".")) * 100) || 0;
+    let source = cents ? "manual" : "";
+    let url = "", image = "";
+    if (!cents) {
+      const m = await mypFor(name, number, language, finish);
+      if (m) { cents = m.cents; source = "myp"; url = m.url; image = m.image; }
+    }
+    if (!cents) { bad.push(`${line} (sem preço — informe o valor de mercado)`); continue; }
+    await db.webAuctionItem.create({
+      data: { auctionId, position: pos++, name, number, condition, language, finish, imagesJson: JSON.stringify(image ? [image] : []), marketCents: cents, marketSource: source, marketUrl: url, marketFetchedAt: new Date(), pricesJson: JSON.stringify(priceLadder(cents)), endsAt: a.endsAt },
+    });
+    ok++;
+  }
+  refresh(auctionId);
+  return { ok: `✔ ${ok} carta(s) importada(s).${bad.length ? ` Não entraram: ${bad.join(" · ")}` : ""}` };
+}

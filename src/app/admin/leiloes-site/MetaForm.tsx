@@ -34,25 +34,32 @@ export function MetaForm({ id, initial, locked }: { id?: string; initial: MetaIn
       else router.refresh();
     });
 
+  const H = ({ icon, t }: { icon: string; t: string }) => (
+    <p className="flex items-center gap-2 text-sm font-black tracking-wide"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-red-600 text-white">{icon}</span>{t}</p>
+  );
+  // ⚡ início rápido: abre daqui a 5 minutos
+  const quick = () => {
+    const d = new Date(Date.now() + 5 * 60_000 - 3 * 3600_000).toISOString();
+    setM({ ...m, startNow: false, startDate: d.slice(0, 10), startTime: d.slice(11, 16) });
+  };
+
   return (
-    <fieldset disabled={locked} className="card space-y-3 p-4 text-sm disabled:opacity-60">
-      <input className="input" placeholder="Título do leilão" value={m.title} onChange={(e) => set("title", e.target.value)} />
-      <textarea className="input" rows={2} placeholder="Descrição (opcional)" value={m.description} onChange={(e) => set("description", e.target.value)} />
-      <input className="input" placeholder="Link da imagem de capa (opcional)" value={m.coverUrl} onChange={(e) => set("coverUrl", e.target.value)} />
-      <div className="space-y-2">
-        <p className="font-semibold">Início</p>
+    <fieldset disabled={locked} className="space-y-4 text-sm disabled:opacity-60">
+      <section className="card space-y-3 p-4">
+        <H icon="ⓘ" t="INFORMAÇÕES BÁSICAS" />
+        <input className="input" maxLength={200} placeholder="Nome do leilão" value={m.title} onChange={(e) => set("title", e.target.value)} />
+        <textarea className="input" maxLength={1000} rows={3} placeholder="Descrição (opcional) — ex.: pagamento até sexta, envio acumulado…" value={m.description} onChange={(e) => set("description", e.target.value)} />
+        <input className="input" placeholder="Link da imagem de capa (opcional)" value={m.coverUrl} onChange={(e) => set("coverUrl", e.target.value)} />
+      </section>
+      <section className="card space-y-3 p-4">
+        <H icon="🕒" t="CRONOGRAMA" />
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-1"><input type="radio" checked={m.startNow} onChange={() => set("startNow", true)} /> Ao publicar</label>
-          <label className="flex items-center gap-1"><input type="radio" checked={!m.startNow} onChange={() => set("startNow", false)} /> Agendar</label>
-          {!m.startNow && (
-            <>
-              <input type="date" className="input w-auto" value={m.startDate} onChange={(e) => set("startDate", e.target.value)} />
-              <input type="time" className="input w-auto" value={m.startTime} onChange={(e) => set("startTime", e.target.value)} />
-            </>
-          )}
+          <label className="flex items-center gap-1"><input type="radio" checked={m.startNow} onChange={() => set("startNow", true)} /> Abrir ao publicar</label>
+          <label className="flex items-center gap-1"><input type="radio" checked={!m.startNow} onChange={() => set("startNow", false)} /> Horário de início:</label>
+          <input type="date" className="input w-auto" value={m.startDate} onChange={(e) => setM({ ...m, startNow: false, startDate: e.target.value })} />
+          <input type="time" className="input w-auto" value={m.startTime} onChange={(e) => setM({ ...m, startNow: false, startTime: e.target.value })} />
         </div>
-      </div>
-      <div className="space-y-2">
+        <button type="button" onClick={quick} className="w-full rounded-xl border border-orange-700 bg-gradient-to-r from-orange-950 to-red-950 py-2.5 font-bold text-orange-300">🚀 INÍCIO RÁPIDO (5 MIN)</button>
         <p className="font-semibold">Duração</p>
         <div className="flex flex-wrap gap-2">
           {DURATIONS.map((d) => (
@@ -67,10 +74,10 @@ export function MetaForm({ id, initial, locked }: { id?: string; initial: MetaIn
             <input type="time" className="input w-auto" value={m.endTime} onChange={(e) => set("endTime", e.target.value)} />
           </div>
         )}
-      </div>
-      <p className="rounded bg-black/30 p-2 text-brand">🕒 {preview}</p>
-      <button type="button" className="btn-primary" disabled={pending} onClick={save}>{id ? "Salvar dados do leilão" : "Criar leilão (rascunho)"}</button>
-      {msg && <p className={msg.startsWith("✔") ? "text-green-300" : "text-red-300"}>{msg}</p>}
+        <p className="rounded bg-black/30 p-2 text-brand">🕒 {preview}</p>
+        <button type="button" className="btn-primary" disabled={pending} onClick={save}>{id ? "Salvar informações e cronograma" : "Criar leilão (rascunho)"}</button>
+        {msg && <p className={msg.startsWith("✔") ? "text-green-300" : "text-red-300"}>{msg}</p>}
+      </section>
     </fieldset>
   );
 }

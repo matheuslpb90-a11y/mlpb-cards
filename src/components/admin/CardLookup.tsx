@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LookupCard } from "@/app/api/admin/buscar-carta/route";
 import { LANGUAGES } from "@/lib/catalog";
+import { ligaUrl } from "@/lib/price-links";
 
 export type LookupResult = { name: string; setName: string; number: string; rarity: string; imageUrl: string; language?: string; marketCents?: number | null; marketBasis?: string; marketLink?: string };
 
@@ -134,14 +135,21 @@ export function CardLookup({ onPick, defaultLanguage }: { onPick: (r: LookupResu
       {shown.length > 0 && (
         <div className="grid max-h-[32rem] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4 lg:grid-cols-6">
           {shown.map((c) => (
-            <button type="button" key={c.key} onClick={() => pick(c)} className="rounded-lg p-1 text-left hover:bg-brand-light">
-              <LookupImage c={c} />
-              <span className="block truncate text-[11px] font-medium">{c.name}</span>
-              <span className="block truncate text-[10px] text-slate-500">{c.setName || c.tcgdexId} · {c.number}{c.source === "myp" || (c.lang && c.lang !== "en") ? "" : " · img EN"}</span>
-              {c.source === "myp" && (
-                <span className="block truncate text-[11px] font-bold text-green-300">{c.priceCents ? `R$ ${(c.priceCents / 100).toFixed(2).replace(".", ",")}` : "sem oferta"} · MYP</span>
-              )}
-            </button>
+            <div key={c.key} className="rounded-lg p-1 hover:bg-brand-light">
+              <button type="button" onClick={() => pick(c)} className="block w-full text-left">
+                <LookupImage c={c} />
+                <span className="block truncate text-[11px] font-medium">{c.name}</span>
+                <span className="block truncate text-[10px] text-slate-500">{c.setName || c.tcgdexId} · {c.number}{c.source === "myp" || (c.lang && c.lang !== "en") ? "" : " · img EN"}</span>
+                {c.source === "myp" && (
+                  <span className="block truncate text-[11px] font-bold text-green-300">{c.priceCents ? `R$ ${(c.priceCents / 100).toFixed(2).replace(".", ",")}` : "sem oferta"} · MYP</span>
+                )}
+              </button>
+              {/* conferir o preço antes de escolher */}
+              <span className="flex gap-2 text-[10px]">
+                <a href={ligaUrl(c.name, c.number)} target="_blank" rel="noreferrer" className="text-brand underline">Liga ↗</a>
+                {c.link && <a href={c.link} target="_blank" rel="noreferrer" className="text-green-300 underline">MYP ↗</a>}
+              </span>
+            </div>
           ))}
         </div>
       )}
