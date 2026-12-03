@@ -50,7 +50,7 @@ export function WebhookBox({ url, apiKey, types, tagEveryone, lastAt, options }:
           </label>
         ))}
         <label className="flex items-center gap-2 pt-1">
-          <input type="checkbox" checked={tag} onChange={(e) => setTag(e.target.checked)} /> 📣 Marcar todos (sem mostrar os @) no início do leilão e nos últimos 15 minutos (lances e lembretes nunca marcam)
+          <input type="checkbox" checked={tag} onChange={(e) => setTag(e.target.checked)} /> 📣 Marcar todos (sem mostrar os @) quando o leilão COMEÇA e quando TERMINA. Os lembretes (começa/termina em 15, 10 e 5 min) e os lances aparecem sem marcar ninguém.
         </label>
         <button type="button" className="btn-primary mt-2" disabled={pending} onClick={() => start(async () => { await saveLmHookPrefsAction(sel, tag); setMsg("✔ Salvo"); router.refresh(); })}>Salvar escolhas</button>
       </div>

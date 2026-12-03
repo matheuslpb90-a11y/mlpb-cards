@@ -11,7 +11,7 @@ export function NotifyToggle({ on }: { on: boolean }) {
     <div className="card flex flex-wrap items-center gap-3 p-4 text-sm">
       <div className="flex-1">
         <p className="font-semibold">📣 Avisar no grupo do WhatsApp</p>
-        <p className="text-slate-500">1 hora antes e na hora que cada leilão seu na Leilomania começar, com a foto de uma carta, o link para dar lance e o seu link de cadastro.</p>
+        <p className="text-slate-500">Lembretes 15, 10 e 5 min antes de começar e de terminar, e o aviso de início e fim (marcando todos) de cada leilão seu na Leilomania.</p>
       </div>
       <button type="button" disabled={pending} onClick={() => start(async () => { await toggleLeilomaniaNotifyAction(!on); router.refresh(); })}
         className={`rounded-full px-4 py-2 font-bold ${on ? "bg-green-600 text-white" : "border border-slate-500 text-slate-300"}`}>

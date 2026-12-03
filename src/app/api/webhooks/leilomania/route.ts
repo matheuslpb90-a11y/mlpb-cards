@@ -11,7 +11,8 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as { type?: string; message?: string; shouldTagEveryone?: boolean } | null;
   const type = String(body?.type ?? "");
   const message = String(body?.message ?? "").trim().slice(0, 2000);
-  if (!message || !cfg.types.includes(type)) return NextResponse.json({ ok: true, ignored: true });
+  // lembretes antes de começar: o próprio bot manda (15, 10 e 5 min), então os da Leilomania são ignorados
+  if (!message || type === "reminder" || !cfg.types.includes(type)) return NextResponse.json({ ok: true, ignored: true });
 
   after(async () => {
     try {

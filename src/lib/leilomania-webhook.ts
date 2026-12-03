@@ -6,7 +6,6 @@ import { db } from "./db";
 export const LM_EVENT_TYPES = [
   { key: "bid", label: "💰 Lances / votos nas enquetes" },
   { key: "sold", label: "🏆 Carta arrematada" },
-  { key: "reminder", label: "⏰ Lembretes antes de começar (1h, 30, 15 e 5 min)" },
   { key: "starting", label: "📢 Leilão começou" },
   { key: "nextItem", label: "➡️ Próxima carta (leilão de lance)" },
 ] as const;
