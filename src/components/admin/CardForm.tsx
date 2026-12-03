@@ -32,6 +32,29 @@ export type CardFormValues = {
 export function CardForm({ initial }: { initial: CardFormValues }) {
   const [state, action, pending] = useActionState(saveCardAction, undefined);
   const [v, setV] = useState(initial);
+  // erro: leva até o campo que falta, marca em vermelho e mostra o aviso
+  const formRef = useRef<HTMLFormElement>(null);
+  const [clientErr, setClientErr] = useState("");
+  const LABELS: Record<string, string> = { name: "o nome", setName: "a coleção", category: "a categoria", price: "o preço", stock: "a quantidade em estoque", compareAt: "o preço original", imageUrl: "a foto" };
+  function showField(name: string) {
+    const el = formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => el.focus({ preventScroll: true }), 300);
+    el.classList.add("!ring-2", "!ring-red-500", "!border-red-500");
+    el.addEventListener("input", () => el.classList.remove("!ring-2", "!ring-red-500", "!border-red-500"), { once: true });
+  }
+  useEffect(() => {
+    if (state?.field) showField(state.field);
+  }, [state]);
+  function checkBeforeSave(e: React.FormEvent<HTMLFormElement>) {
+    const empty = [...e.currentTarget.querySelectorAll<HTMLInputElement>("[required]")].find((el) => !String(el.value ?? "").trim());
+    if (empty) {
+      e.preventDefault();
+      setClientErr(`Falta preencher ${LABELS[empty.name] ?? "um campo obrigatório"}.`);
+      showField(empty.name);
+    } else setClientErr("");
+  }
   const [uploading, setUploading] = useState("");
   const isCard = v.kind === "CARTA";
 
@@ -128,7 +151,7 @@ export function CardForm({ initial }: { initial: CardFormValues }) {
     <div className="grid gap-6 lg:grid-cols-[1fr_220px]">
       <div className="space-y-6">
         {isCard && <CardLookup onPick={applyLookup} defaultLanguage={v.language} />}
-        <form action={action} className="card grid gap-3 p-5 sm:grid-cols-2">
+        <form ref={formRef} action={action} noValidate onSubmit={checkBeforeSave} className="card grid gap-3 p-5 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">{isCard ? "2. Dados da carta" : "Dados do produto"}</h2>
           {v.id && <input type="hidden" name="id" value={v.id} />}
           <input type="hidden" name="kind" value={v.kind} />
@@ -226,7 +249,9 @@ export function CardForm({ initial }: { initial: CardFormValues }) {
           <label className="flex items-center gap-2">
             <input type="checkbox" name="featured" checked={v.featured} onChange={(e) => setV({ ...v, featured: e.target.checked })} /> ⭐ Destaque na tela de início
           </label>
-          {state?.error && <p className="rounded bg-red-950/60 p-2 text-sm text-red-300 sm:col-span-2">{state.error}</p>}
+          {(clientErr || state?.error) && (
+            <p className="sticky bottom-2 z-10 rounded-lg border border-red-500 bg-red-950 p-3 text-sm font-semibold text-red-200 shadow-lg sm:col-span-2">⚠️ {clientErr || state?.error} — o campo está marcado em vermelho.</p>
+          )}
           <button className="btn-primary sm:col-span-2" disabled={pending || uploading === "Enviando foto…"}>
             {pending ? "Salvando…" : isCard ? "Salvar carta" : "Salvar produto"}
           </button>

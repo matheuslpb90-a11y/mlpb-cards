@@ -12,7 +12,7 @@ import { CSV_COLUMNS, parseCSV } from "@/lib/csv";
 import { SETTING_KEYS } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 
-type State = { error?: string; ok?: string } | undefined;
+type State = { error?: string; ok?: string; field?: string } | undefined;
 
 const cardSchema = z.object({
   kind: z.enum(["CARTA", "PRODUTO"]).default("CARTA"),
@@ -44,15 +44,15 @@ export async function saveCardAction(_: State, form: FormData): Promise<State> {
   await requireAdmin();
   const tAuth = Date.now();
   const parsed = cardSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message, field: String(parsed.error.issues[0].path[0] ?? "") };
   const { price, compareAt, active, featured, ...data } = parsed.data;
-  if (data.kind === "CARTA" && !data.setName) return { error: "Informe a coleção da carta" };
-  if (data.kind === "PRODUTO" && !data.category) return { error: "Escolha a categoria do produto" };
+  if (data.kind === "CARTA" && !data.setName) return { error: "Informe a coleção da carta", field: "setName" };
+  if (data.kind === "PRODUTO" && !data.category) return { error: "Escolha a categoria do produto", field: "category" };
   const priceCents = parseBRLToCents(price);
-  if (priceCents === null) return { error: "Preço inválido. Use o formato 12,50" };
+  if (priceCents === null) return { error: price.trim() ? "Preço inválido. Use o formato 12,50" : "Informe o preço", field: "price" };
   const compareAtCents = compareAt.trim() ? parseBRLToCents(compareAt) : null;
-  if (compareAt.trim() && compareAtCents === null) return { error: "Preço original inválido. Use o formato 15,00" };
-  if (data.imageUrl && !/^(https?:\/\/|\/api\/imagens\/)/.test(data.imageUrl)) return { error: "A imagem deve ser um link http(s) ou uma foto enviada." };
+  if (compareAt.trim() && compareAtCents === null) return { error: "Preço original inválido. Use o formato 15,00", field: "compareAt" };
+  if (data.imageUrl && !/^(https?:\/\/|\/api\/imagens\/)/.test(data.imageUrl)) return { error: "A imagem deve ser um link http(s) ou uma foto enviada.", field: "imageUrl" };
 
   // foto da MYP não aparece no site: troca pela imagem oficial quando possível
   // (no máximo 5 segundos: se a base oficial demorar, salva assim mesmo)

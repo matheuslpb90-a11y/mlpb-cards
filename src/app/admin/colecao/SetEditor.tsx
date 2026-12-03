@@ -30,6 +30,7 @@ export function SetEditor() {
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>();
   const [loading, setLoading] = useState("");
   const [pending, start] = useTransition();
+  const [badId, setBadId] = useState("");
 
   useEffect(() => {
     fetch("/api/admin/colecao").then((r) => r.json()).then((j) => {
@@ -137,7 +138,18 @@ export function SetEditor() {
   function save() {
     if (!set) return;
     const missing = selected.find((c) => cents(priceOf(c, rowOf(c))) <= 0);
-    if (missing) return setMsg({ error: `Falta o preço de ${missing.name} (${missing.number}).` });
+    if (missing) {
+      // leva até a carta sem preço e marca em vermelho
+      setBadId(missing.tcgdexId);
+      if (!shown.some((c) => c.tcgdexId === missing.tcgdexId)) { setFind(""); setFilter("marcadas"); }
+      setTimeout(() => {
+        const el = document.getElementById(`tile-${missing.tcgdexId}`);
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        el?.querySelector<HTMLInputElement>("input[inputmode=decimal]")?.focus({ preventScroll: true });
+      }, 150);
+      return setMsg({ error: `Falta o preço de ${missing.name} (${missing.number}) — a carta está marcada em vermelho.` });
+    }
+    setBadId("");
     const items = selected.map((c) => {
       const r = rowOf(c);
       return { tcgdexId: c.tcgdexId, name: r.language === "Português" && c.namePt ? c.namePt : c.name, number: c.number, imageUrl: c.imageLarge, language: r.language, finish: r.finish, condition: r.condition, priceCents: cents(priceOf(c, r)), stock: Math.max(0, Math.round(Number(qtyOf(c, r)) || 0)) };
@@ -207,7 +219,7 @@ export function SetEditor() {
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {shown.map((c) => (
-              <CardTile key={c.tcgdexId} c={c} row={rows[c.tcgdexId]} defs={defs} versions={byNumber.get(numKey(c.number))} onUpdate={updateId} onMyp={mypPrice} />
+              <CardTile key={c.tcgdexId} c={c} row={rows[c.tcgdexId]} defs={defs} versions={byNumber.get(numKey(c.number))} onUpdate={updateId} onMyp={mypPrice} bad={badId === c.tcgdexId} />
             ))}
           </div>
           {shown.length === 0 && <p className="card p-6 text-center text-sm text-slate-500">Nenhuma carta nesse filtro.</p>}
@@ -217,7 +229,9 @@ export function SetEditor() {
       {set && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-black/90 p-3 backdrop-blur">
           <div className="mx-auto flex max-w-6xl items-center gap-3">
-            <p className="flex-1 text-sm text-slate-300"><b className="text-white">{selected.length} carta(s)</b> marcadas · {units} unidade(s) · {formatBRL(value)}</p>
+            <p className="flex-1 text-sm text-slate-300">
+              {msg?.error ? <span className="font-semibold text-red-300">⚠️ {msg.error}</span> : msg?.ok ? <span className="text-green-300">{msg.ok}</span> : <><b className="text-white">{selected.length} carta(s)</b> marcadas · {units} unidade(s) · {formatBRL(value)}</>}
+            </p>
             <button type="button" className="btn-primary" disabled={pending || !selected.length} onClick={save}>{pending ? "Salvando…" : "Salvar no estoque"}</button>
           </div>
         </div>
@@ -230,8 +244,8 @@ const EMPTY: Variant[] = [];
 const SEL = "input !py-1 !px-2 text-xs";
 
 /** Uma carta da grade. "memo": só é redesenhada quando os dados DELA mudam (não a cada tecla em outra carta). */
-const CardTile = memo(function CardTile({ c, row, defs, versions = EMPTY, onUpdate, onMyp }: {
-  c: SetCard; row: Row | undefined; defs: Defaults; versions?: Variant[];
+const CardTile = memo(function CardTile({ c, row, defs, versions = EMPTY, onUpdate, onMyp, bad = false }: {
+  c: SetCard; row: Row | undefined; defs: Defaults; versions?: Variant[]; bad?: boolean;
   onUpdate: (id: string, patch: Partial<Row>) => void; onMyp: (c: SetCard, r: Row) => void;
 }) {
   const r: Row = row ?? { sel: false, ...defs, price: "", qty: "", touchedQty: false, touchedPrice: false };
@@ -243,7 +257,7 @@ const CardTile = memo(function CardTile({ c, row, defs, versions = EMPTY, onUpda
   const update = (patch: Partial<Row>) => onUpdate(c.tcgdexId, patch);
   const changeVariant = (patch: Partial<Row>) => update({ ...patch, touchedQty: false, touchedPrice: false, price: "" });
   return (
-    <div className={`relative space-y-1 rounded-xl border-2 bg-[#151515] p-2 ${r.sel ? "border-brand" : "border-transparent"}`}>
+    <div id={`tile-${c.tcgdexId}`} className={`relative space-y-1 rounded-xl border-2 bg-[#151515] p-2 ${bad ? "border-red-500 ring-2 ring-red-500" : r.sel ? "border-brand" : "border-transparent"}`}>
       <button type="button" onClick={() => update({ sel: !r.sel })} className="block w-full">
         <span className={`absolute left-3 top-3 z-10 flex h-6 w-6 items-center justify-center rounded-md border-2 text-sm font-black ${r.sel ? "border-brand bg-brand text-black" : "border-white/60 bg-black/50"}`}>{r.sel ? "✓" : ""}</span>
         {c.image ? <img src={c.image} alt={c.name} loading="lazy" decoding="async" className="aspect-[63/88] w-full rounded-lg object-contain" /> : <div className="flex aspect-[63/88] items-center justify-center rounded-lg bg-black/40 text-3xl">🃏</div>}
