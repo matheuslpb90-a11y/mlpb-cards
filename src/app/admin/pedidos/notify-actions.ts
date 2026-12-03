@@ -32,7 +32,7 @@ export async function testOwnerNotifyAction() {
   if (c.mail) {
     if (!c.email) res.push("E-mail: informe o endereço");
     else if (!emailConfigured()) res.push("E-mail: falta configurar o RESEND_API_KEY na Vercel");
-    else try { await sendOwnerEmail(c.email, "🛒 Teste de aviso de compra — MLPB Cards", msg.replace(/\*/g, "")); res.push("E-mail enviado ✅"); } catch (e) { res.push(`E-mail falhou: ${String(e).slice(0, 160)}`); }
+    else try { await sendOwnerEmail(c.email, `🛒 Teste de aviso de compra — MLPB Cards (${new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })})`, msg.replace(/\*/g, "")); res.push("E-mail enviado ✅"); } catch (e) { res.push(`E-mail falhou: ${String(e).slice(0, 160)}`); }
   }
   return { ok: res.join(" · ") || "Ligue o WhatsApp ou o e-mail primeiro." };
 }
