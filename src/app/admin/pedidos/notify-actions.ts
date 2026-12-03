@@ -26,7 +26,8 @@ export async function testOwnerNotifyAction() {
       const { privateChat } = await import("@/lib/auctions");
       const to = await privateChat((c.phone || WHATSAPP_NUMBER).replace(/\D/g, ""));
       await sendText(to, msg);
-      res.push(`WhatsApp enviado para +${to} ✅`);
+      const { lastChatTrace } = await import("@/lib/auctions");
+      res.push(`WhatsApp enviado para +${to} ✅ (conferência do WhatsApp: ${lastChatTrace.whatsapp ?? "-"})`);
     } catch (e) { res.push(`WhatsApp falhou: ${String(e).slice(0, 120)}`); }
   }
   if (c.mail) {

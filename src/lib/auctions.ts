@@ -65,11 +65,11 @@ export async function privateChat(phone: string) {
     trace.cadastro = cust.waPhone;
     chosen = cust.waPhone;
   }
-  // 1) conversa que já existe com essa pessoa no WhatsApp da loja (é o número exato que funciona)
+  // 1) pergunta ao WhatsApp qual versão do número existe (com ou sem o 9) — é a resposta oficial
   if (!chosen && whapiEnabled()) {
-    const { whapiExistingChat } = await import("./whapi");
-    const id = await whapiExistingChat(phoneKey, phone).catch((e) => `erro: ${String(e).slice(0, 120)}`);
-    trace.conversa = id || "(nenhuma conversa)";
+    const { whapiWaId } = await import("./whapi");
+    const id = await whapiWaId(phone).catch((e) => `erro: ${String(e).slice(0, 120)}`);
+    trace.whatsapp = id || "(sem resposta)";
     if (/^\d{12,13}$/.test(id)) chosen = id;
   }
   // 2) regra do WhatsApp para celulares do Brasil (DDD 11-28 com o 9, demais sem)
@@ -412,7 +412,7 @@ export async function sendInvoice(invoiceId: string) {
   await log("invoice-enviado", { invoice: inv.code, para: chat, resposta: sent });
   await db.invoice.update({ where: { id: inv.id }, data: { sentAt: new Date() } });
   const t = lastChatTrace;
-  return `${chat}\n\nDetalhes: salvo ${t.guardado ?? "?"} · cadastro: ${t.cadastro ?? "-"} · conversa: ${t.conversa ?? "-"} · id da mensagem: ${sent || "(nenhum)"}`;
+  return `${chat}\n\nDetalhes: salvo ${t.guardado ?? "?"} · cadastro: ${t.cadastro ?? "-"} · WhatsApp: ${t.whatsapp ?? "-"} · id da mensagem: ${sent || "(nenhum)"}`;
 }
 
 /** Lembrete simples (uma vez) para quem tem invoice vencido e ainda não pagou. */
