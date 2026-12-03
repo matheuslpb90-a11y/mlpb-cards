@@ -1,3 +1,6 @@
+import { OwnerNotifyBox } from "./OwnerNotifyBox";
+import { emailConfigured, getOwnerNotify } from "@/lib/owner-notify";
+import { WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
@@ -16,8 +19,10 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
     take: 200,
   });
 
+  const ownerNotify = await getOwnerNotify();
   return (
     <div className="space-y-4">
+      <OwnerNotifyBox initial={ownerNotify} emailReady={emailConfigured()} botNumber={WHATSAPP_NUMBER} />
       <div className="card flex flex-wrap gap-1 p-2 text-sm">
         <Link href="/admin/pedidos" className={`rounded-lg px-3 py-1 ${!status ? "bg-brand text-white" : "hover:bg-slate-100"}`}>Todos</Link>
         {Object.entries(STATUS_LABEL).map(([k, l]) => (

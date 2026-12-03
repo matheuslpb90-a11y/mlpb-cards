@@ -149,6 +149,8 @@ export async function markOrderPaid(code: number, info: { transactionNsu?: strin
   }
   // aviso no WhatsApp do cliente (nunca bloqueia o pagamento)
   import("./notify").then(({ notifyOrderStatus }) => notifyOrderStatus(updated.id)).catch(() => {});
+  // aviso para o dono da loja (WhatsApp e/ou e-mail)
+  await import("./owner-notify").then(({ notifyOwnerOrderPaid }) => notifyOwnerOrderPaid(updated.id)).catch(() => {});
   if (updated.shippingMethod === ACCUMULATE) {
     const { addOrderToBox } = await import("./boxes");
     await addOrderToBox(updated.id).catch(() => {});
