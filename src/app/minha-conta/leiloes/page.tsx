@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/money";
 import { OptIn } from "./OptIn";
+import { PushToggle } from "@/components/PushToggle";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Meus leilões — MLPB Cards" };
@@ -38,6 +39,7 @@ export default async function MyAuctions() {
     <div className="mx-auto max-w-3xl space-y-4">
       <Link href="/minha-conta" className="text-sm text-slate-400">← Minha conta</Link>
       <h1 className="text-2xl font-bold">🗳️ Meus leilões</h1>
+      <PushToggle loggedIn />
       <OptIn initial={user.waOptIn} />
       {user.unpaidCount > 0 && <p className="rounded bg-red-950/50 p-3 text-sm text-red-300">⚠️ Você tem {user.unpaidCount} arremate(s) não pago(s) no prazo. Novas faltas podem bloquear sua participação.</p>}
       <div className="space-y-2">

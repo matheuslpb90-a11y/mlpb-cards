@@ -51,9 +51,10 @@ async function toGroup(text: string, tagAll = false) {
   } else await sendText(g, text);
 }
 
-/** Mensagem no privado — só para quem aceita avisos no WhatsApp. */
-async function toUser(userId: string | null | undefined, text: string) {
+/** Aviso no privado: notificação no celular (push, se a pessoa ativou) + WhatsApp (se aceita avisos lá). */
+async function toUser(userId: string | null | undefined, text: string, push?: { title: string; body: string; url?: string; tag?: string }) {
   if (!userId) return;
+  if (push) await import("../push").then((m) => m.sendPush(userId, push)).catch(() => 0);
   const u = await db.user.findUnique({ where: { id: userId } });
   if (!u || !u.waOptIn || !u.phone) return;
   const { privateChat } = await import("../auctions");
@@ -100,7 +101,8 @@ async function deliver(type: string, p: Record<string, unknown>, prefs: GroupPre
     }
     case "item.outbid": {
       const i = await item(String(p.itemId));
-      if (i) await toUser(String(p.userId), `⚠️ Votaram *${formatBRL(Number(p.priceCents))}* na carta *${title(i)}*, acima do seu voto. Quer cobrir? 👉 ${auctionUrl(i.auction.code, i.id)}`);
+      if (i) await toUser(String(p.userId), `⚠️ Votaram *${formatBRL(Number(p.priceCents))}* na carta *${title(i)}*, acima do seu voto. Quer cobrir? 👉 ${auctionUrl(i.auction.code, i.id)}`,
+        { title: "⚠️ Cobriram seu lance!", body: `${title(i)} agora está em ${formatBRL(Number(p.priceCents))}. Toque para dar outro lance.`, url: `/leilao/${i.auction.code}?carta=${i.id}`, tag: `item-${i.id}` });
       return;
     }
     case "item.bought_now": {
@@ -118,7 +120,7 @@ async function deliver(type: string, p: Record<string, unknown>, prefs: GroupPre
         "",
         `*Total: ${formatBRL(inv.totalCents)}*`,
         `Pague até *${fmt(inv.dueAt)}*: ${siteUrl()}/fatura/${inv.code}?t=${inv.token}`,
-      ].join("\n"));
+      ].join("\n"), { title: "🏆 Você arrematou!", body: `${list.length === 1 ? list[0].title : `${list.length} cartas`} — total ${formatBRL(inv.totalCents)}. Toque para pagar.`, url: `/fatura/${inv.code}?t=${inv.token}`, tag: `inv-${inv.id}` });
       return;
     }
     case "item.watchlist_ending": {
@@ -126,20 +128,23 @@ async function deliver(type: string, p: Record<string, unknown>, prefs: GroupPre
       if (!i) return;
       const watchers = await db.webAuctionWatch.findMany({ where: { itemId: i.id } });
       for (const w of watchers)
-        if (w.userId !== i.leaderUserId) await toUser(w.userId, `👀 A carta *${title(i)}* da sua lista de desejos acaba em 10 minutos! 👉 ${auctionUrl(i.auction.code, i.id)}`);
+        if (w.userId !== i.leaderUserId) await toUser(w.userId, `👀 A carta *${title(i)}* da sua lista de desejos acaba em 10 minutos! 👉 ${auctionUrl(i.auction.code, i.id)}`,
+          { title: "👀 Acabando em 10 minutos", body: `${title(i)} — da sua lista de desejos.`, url: `/leilao/${i.auction.code}?carta=${i.id}`, tag: `item-${i.id}` });
       return;
     }
     case "payment.reminder": {
       const inv = await db.invoice.findUnique({ where: { id: String(p.invoiceId) } });
       if (!inv || inv.status !== "PENDENTE") return;
       const it = await db.webAuctionItem.findFirst({ where: { invoiceId: inv.id } });
-      await toUser(it?.winnerUserId, `⏰ Lembrete: o pagamento do seu arremate (*${formatBRL(inv.totalCents)}*) vence em *${p.stage === "2h" ? "2 horas" : "24 horas"}* (${fmt(inv.dueAt)}). Pague aqui: ${siteUrl()}/fatura/${inv.code}?t=${inv.token}`);
+      await toUser(it?.winnerUserId, `⏰ Lembrete: o pagamento do seu arremate (*${formatBRL(inv.totalCents)}*) vence em *${p.stage === "2h" ? "2 horas" : "24 horas"}* (${fmt(inv.dueAt)}). Pague aqui: ${siteUrl()}/fatura/${inv.code}?t=${inv.token}`,
+        { title: "⏰ Pagamento do arremate", body: `${formatBRL(inv.totalCents)} — vence em ${p.stage === "2h" ? "2 horas" : "24 horas"}. Toque para pagar.`, url: `/fatura/${inv.code}?t=${inv.token}`, tag: `inv-${inv.id}` });
       return;
     }
     case "payment.expired": {
       const inv = await db.invoice.findUnique({ where: { id: String(p.invoiceId) } });
       if (!inv) return;
-      await toUser(p.userId as string | null, `❌ O prazo para pagar o seu arremate (invoice #${inv.code}, ${formatBRL(inv.totalCents)}) venceu e a compra foi cancelada. Arremates não pagos podem bloquear sua participação nos próximos leilões.`);
+      await toUser(p.userId as string | null, `❌ O prazo para pagar o seu arremate (invoice #${inv.code}, ${formatBRL(inv.totalCents)}) venceu e a compra foi cancelada. Arremates não pagos podem bloquear sua participação nos próximos leilões.`,
+        { title: "❌ Prazo de pagamento vencido", body: `Invoice #${inv.code} (${formatBRL(inv.totalCents)}) foi cancelado.`, url: "/minha-conta/leiloes", tag: `inv-${inv.id}` });
       const { getOwnerNotify } = await import("../owner-notify");
       const c = await getOwnerNotify();
       if (c.whats) {

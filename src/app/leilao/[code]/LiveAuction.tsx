@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { LiveAuction as Data } from "@/lib/web-auction/view";
+import { PushToggle } from "@/components/PushToggle";
 
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const LBL = ["Inicial", "", "Mercado", "", "Comprar agora"];
@@ -107,6 +108,7 @@ export function LiveAuction({ initial }: { initial: Data }) {
             <li>Quem não paga no prazo perde a carta e pode ser bloqueado dos próximos leilões.</li>
           </ul>
         </details>
+        <PushToggle loggedIn={data.me.loggedIn} next={`/leilao/${a.code}`} compact />
         {!data.me.loggedIn && <p className="text-sm text-amber-300">Para votar, <Link href={`/entrar?next=/leilao/${a.code}`} className="underline">entre na sua conta</Link> (ou crie uma, é rápido).</p>}
         {data.me.loggedIn && !data.me.canVote && <p className="text-sm text-amber-300">Para votar, <Link href={`/completar-cadastro?next=/leilao/${a.code}`} className="underline">complete seu cadastro</Link> (nome completo e WhatsApp).</p>}
       </div>

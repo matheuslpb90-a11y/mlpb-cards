@@ -637,3 +637,16 @@ model NotificationOutbox {
 
   @@index([status, nextAttemptAt])
 }
+
+// Notificações no celular (Web Push): uma inscrição por aparelho/navegador.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
