@@ -28,6 +28,7 @@ model User {
   totpEnabled  Boolean   @default(false)
   recoveryJson String    @default("[]") // códigos de recuperação (hash)
   waOptIn      Boolean   @default(true) // aceita avisos de leilão no WhatsApp
+  notifyJson   String    @default("") // o que quer receber e por onde (Minha conta → Notificações)
   unpaidCount  Int       @default(0) // arremates não pagos no prazo (leilão do site)
   createdAt    DateTime  @default(now())
   sessions     Session[]
