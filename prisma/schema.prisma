@@ -651,3 +651,57 @@ model PushSubscription {
 
   @@index([userId])
 }
+
+// ---------- Pokédex MLPB: evento "complete a região" (compras + arremates pagos) ----------
+model DexEvent {
+  id         String   @id @default(cuid())
+  slug       String   @unique
+  title      String
+  region     String   @default("Kanto")
+  dexFrom    Int      @default(1)
+  dexTo      Int      @default(151)
+  startsAt   DateTime
+  endsAt     DateTime
+  public     Boolean  @default(false) // false = modo teste (só admin vê)
+  prizesJson String   @default("[]") // [{ place: 1, text: "..." }]
+  medalsJson String   @default("[]") // [{ pct: 25, points: 250 }]
+  finishedAt DateTime?
+  createdAt  DateTime @default(now())
+}
+
+model DexEntry {
+  id          String   @id @default(cuid())
+  eventId     String
+  participant String // telefone (chave sem o 9 extra)
+  name        String   @default("")
+  dex         Int
+  source      String   @default("") // pedido #x / invoice #y
+  createdAt   DateTime @default(now())
+
+  @@unique([eventId, participant, dex])
+  @@index([eventId])
+}
+
+model DexMedal {
+  id          String   @id @default(cuid())
+  eventId     String
+  participant String
+  pct         Int
+  points      Int
+  createdAt   DateTime @default(now())
+
+  @@unique([eventId, participant, pct])
+}
+
+// Compras feitas fora do site (Leilomania, Cartinha.gg…) lançadas pelo admin: contam na Pokédex.
+model ExternalPurchase {
+  id        String   @id @default(cuid())
+  phone     String // chave do telefone (sem o 9 extra)
+  name      String   @default("")
+  source    String // LEILOMANIA | CARTINHA | OUTRO
+  itemsJson String   @default("[]") // nomes das cartas
+  at        DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([at])
+}

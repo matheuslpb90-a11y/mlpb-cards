@@ -21,7 +21,7 @@ export function RedemptionButtons({ id }: { id: string }) {
 }
 
 export function LaunchForm() {
-  const [f, setF] = useState({ phone: "", name: "", kind: "LEILOMANIA" as "LEILOMANIA" | "PONTOS", value: "", note: "" });
+  const [f, setF] = useState({ phone: "", name: "", kind: "LEILOMANIA" as "LEILOMANIA" | "PONTOS", value: "", note: "", cards: "" });
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>();
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -39,9 +39,10 @@ export function LaunchForm() {
       <input className="input" placeholder="Nome (opcional)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <input className="input" placeholder={f.kind === "LEILOMANIA" ? "Valor da compra em R$ (ex.: 120)" : "Pontos (ex.: 50 ou -50)"} value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} />
       <input className="input" placeholder="Observação (opcional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+      {f.kind === "LEILOMANIA" && <textarea className="input" rows={3} placeholder={"Cartas compradas (uma por linha) — contam na Pokédex MLPB\nEx.: Charizard ex\nPikachu"} value={f.cards} onChange={(e) => setF({ ...f, cards: e.target.value })} />}
       {msg?.error && <p className="text-red-300">{msg.error}</p>}
       {msg?.ok && <p className="text-green-300">{msg.ok}</p>}
-      <button className="btn-primary w-full" disabled={pending} onClick={() => start(async () => { const r = await launchPointsAction(f); setMsg(r); if (r.ok) { setF({ ...f, value: "", note: "" }); router.refresh(); } })}>
+      <button className="btn-primary w-full" disabled={pending} onClick={() => start(async () => { const r = await launchPointsAction(f); setMsg(r); if (r.ok) { setF({ ...f, value: "", note: "", cards: "" }); router.refresh(); } })}>
         {pending ? "Lançando…" : "Lançar"}
       </button>
     </section>

@@ -42,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link href="/leiloes" className={navLink}>Leilões</Link>
                 <Link href="/colecao" className={navLink}>Minha coleção</Link>
                 <Link href="/avaliador" className={navLink}>Pré-avaliação</Link>
+                <Link href="/pokedex" className={navLink}>Pokédex</Link>
                 <Link href="/grupo" className={navLink}>Grupo</Link>
                 <Link href="/pontos" className={`${navLink} flex items-center gap-1`}><CoinIcon className="h-4 w-4 text-brand-amber" /> Pontos</Link>
               </nav>

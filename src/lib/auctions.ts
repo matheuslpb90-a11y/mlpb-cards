@@ -468,6 +468,7 @@ export async function runSchedule() {
   // leilão do site (votação no site): abrir/encerrar/invoices/prazos e envio dos avisos
   await import("./web-auction/core").then((m) => m.webAuctionTick()).catch((e) => log("erro-leilao-site", { error: String(e) }));
   await import("./web-auction/outbox").then((m) => m.processOutbox()).catch((e) => log("erro-leilao-site", { error: String(e) }));
+  await import("./pokedex").then((m) => m.dexTick()).catch((e) => log("erro-pokedex", { error: String(e) }));
   await import("./leilomania-notify").then((m) => m.leilomaniaNotifyTick()).catch((e) => log("erro-leilomania-aviso", { error: String(e) }));
   await import("./games").then((g) => g.gamesTick()).catch((e) => log("erro-jogos", { error: String(e) }));
   await import("./point-auctions").then((p) => p.closePointAuctions()).catch((e) => log("erro-leilao-pontos", { error: String(e) }));

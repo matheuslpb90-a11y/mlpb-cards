@@ -38,7 +38,7 @@ export async function savePointsConfigAction(c: PointsConfig) {
   return { ok: "Configuração salva ✔" };
 }
 
-export async function launchPointsAction(input: { phone: string; name: string; kind: "LEILOMANIA" | "PONTOS"; value: string; note: string }) {
+export async function launchPointsAction(input: { phone: string; name: string; kind: "LEILOMANIA" | "PONTOS"; value: string; note: string; cards?: string }) {
   await requireAdmin();
   const phone = input.phone.replace(/\D/g, "");
   if (phone.length < 10) return { error: "Número inválido (use DDD + número)." };
@@ -48,7 +48,13 @@ export async function launchPointsAction(input: { phone: string; name: string; k
     input.kind === "LEILOMANIA"
       ? await creditPurchase(phone, input.name, Math.round(v * 100), "LEILOMANIA", "", input.note || `Leilomania R$ ${v}`)
       : await credit({ phone, name: input.name, points: Math.round(v), source: "AJUSTE", note: input.note || "ajuste manual" });
-  if (!r.ok) return { error: `Não lançado: ${r.reason}.` };
+  // cartas compradas na Leilomania também contam na Pokédex MLPB
+  const cards = (input.cards ?? "").split(/\r?\n/).map((c) => c.trim()).filter(Boolean);
+  if (input.kind === "LEILOMANIA" && cards.length) {
+    const { addExternalPurchase } = await import("@/lib/pokedex");
+    await addExternalPurchase({ phone, name: input.name, source: "LEILOMANIA", cards });
+  }
+  if (!r.ok) return { error: `Pontos não lançados: ${r.reason}.${cards.length ? " (As cartas foram registradas na Pokédex.)" : ""}` };
   await logActivity("points_launch", `${input.kind === "LEILOMANIA" ? `Leilomania R$ ${v}` : `${v} pontos`} para ${phone}`);
   revalidatePath("/admin/pontos");
   return { ok: `${r.points} pontos lançados ✔ (saldo ${await balance(phone)})` };
