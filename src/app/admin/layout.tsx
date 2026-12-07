@@ -29,6 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin/moderacao" className="rounded-lg px-3 py-2 hover:bg-slate-100">🛡️ Moderação</Link>
         <Link href="/admin/pontos" className="rounded-lg px-3 py-2 hover:bg-slate-100">🪙 Pontos</Link>
         <Link href="/admin/pokedex" className="rounded-lg px-3 py-2 hover:bg-slate-100">📕 Pokédex</Link>
+        <Link href="/admin/carteira" className="rounded-lg px-3 py-2 hover:bg-slate-100">💰 Carteira</Link>
         <Link href="/admin/jogos" className="rounded-lg px-3 py-2 hover:bg-slate-100">🎮 Jogos</Link>
         <Link href="/admin/atividade" className="rounded-lg px-3 py-2 hover:bg-slate-100">📜 Logs</Link>
         <Link href="/admin/aparencia" className="rounded-lg px-3 py-2 hover:bg-slate-100">🎨 Aparência e links</Link>

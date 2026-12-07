@@ -7,11 +7,12 @@ import { quoteBoxAction, requestBoxShippingAction, type Address } from "./action
 
 const EMPTY: Address = { name: "", cpf: "", cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" };
 
-export function RequestShipping({ code, token, freeUnlocked, prefill }: { code: number; token: string; freeUnlocked: boolean; prefill: Partial<Address> | null }) {
+export function RequestShipping({ code, token, freeUnlocked, prefill, freteVouchers = 0 }: { code: number; token: string; freeUnlocked: boolean; prefill: Partial<Address> | null; freteVouchers?: number }) {
   const [a, setA] = useState<Address>({ ...EMPTY, ...(prefill ?? {}) });
   const [options, setOptions] = useState<ShippingOption[]>([]);
   const [sel, setSel] = useState("");
   const [msg, setMsg] = useState("");
+  const [useFrete, setUseFrete] = useState(freteVouchers > 0);
   const [pending, start] = useTransition();
   const [done, setDone] = useState(false);
   const f = (k: keyof Address) => ({ value: a[k] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement>) => setA({ ...a, [k]: e.target.value }) });
@@ -66,8 +67,13 @@ export function RequestShipping({ code, token, freeUnlocked, prefill }: { code: 
               <strong>{o.priceCents === 0 ? "Grátis" : formatBRL(o.priceCents)}</strong>
             </label>
           ))}
-          <button className="btn-primary w-full py-3" disabled={pending || !sel} onClick={() => run(() => requestBoxShippingAction(code, token, { kind: "envio", optionId: sel, address: a }))}>
-            {options.find((o) => o.id === sel)?.priceCents ? "Pagar frete e solicitar envio" : "Solicitar envio grátis"}
+          {freteVouchers > 0 && !freeUnlocked && (
+            <label className="flex items-center gap-2 rounded-lg border border-green-700 bg-green-950/30 p-3 text-sm text-green-300">
+              <input type="checkbox" checked={useFrete} onChange={(e) => setUseFrete(e.target.checked)} /> 🚚 Usar 1 frete grátis da minha carteira MLPB (tenho {freteVouchers})
+            </label>
+          )}
+          <button className="btn-primary w-full py-3" disabled={pending || !sel} onClick={() => run(() => requestBoxShippingAction(code, token, { kind: "envio", optionId: sel, address: a, useFrete: useFrete && freteVouchers > 0 }))}>
+            {options.find((o) => o.id === sel)?.priceCents && !(useFrete && freteVouchers > 0) ? "Pagar frete e solicitar envio" : "Solicitar envio grátis"}
           </button>
         </div>
       )}

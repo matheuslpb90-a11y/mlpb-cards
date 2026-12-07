@@ -41,7 +41,7 @@ export async function payAllNote(phone: string) {
   const pend = await pendingInvoicesFor(phone);
   if (pend.length < 2) return "";
   const g = await openPayGroup(phone, pend[0]?.name ?? "");
-  const total = pend.reduce((s, i) => s + i.totalCents, 0);
+  const total = pend.reduce((s, i) => s + i.totalCents - i.creditCents, 0);
   return `\n\n🧾 Você tem *${pend.length} invoices em aberto*, somando *${formatBRL(total)}*. Pague tudo de uma vez: ${payGroupUrl(g)}`;
 }
 
@@ -50,13 +50,13 @@ export async function payAllMessage(phone: string) {
   const pend = await pendingInvoicesFor(phone);
   if (pend.length === 0) return null;
   const g = await openPayGroup(phone, pend[0]?.name ?? "");
-  const total = pend.reduce((s, i) => s + i.totalCents, 0);
+  const total = pend.reduce((s, i) => s + i.totalCents - i.creditCents, 0);
   const first = pend[0]?.name ? `, ${pend[0].name.split(" ")[0]}` : "";
   return [
     `Olá${first}! 🧡 Aqui é a *MLPB Cards*.`,
     `Você tem ${pend.length} invoice(s) em aberto:`,
     "",
-    ...pend.map((i) => `• #${i.code}${i.auction ? ` (${i.auction.name})` : ""} — ${formatBRL(i.totalCents)}`),
+    ...pend.map((i) => `• #${i.code}${i.auction ? ` (${i.auction.name})` : ""} — ${formatBRL(i.totalCents - i.creditCents)}`),
     "",
     `*Total: ${formatBRL(total)}*`,
     `💳 Pague tudo de uma vez (Pix ou cartão): ${payGroupUrl(g)}`,

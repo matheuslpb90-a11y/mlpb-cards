@@ -59,7 +59,7 @@ export default async function BoxPage({ params, searchParams }: { params: Promis
       </div>
 
       {box.status === "PENDENTE" ? (
-        <RequestShipping code={box.code} token={box.token} freeUnlocked={balance >= threshold} prefill={prefill} />
+        <RequestShipping code={box.code} token={box.token} freeUnlocked={balance >= threshold} prefill={prefill} freteVouchers={(await import("@/lib/wallet").then((m) => m.walletBalance(box.phone))).frete} />
       ) : (
         <div className="card p-5 text-sm">
           <p>

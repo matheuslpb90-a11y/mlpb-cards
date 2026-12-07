@@ -31,7 +31,7 @@ export default async function PayAllPage({ params, searchParams }: { params: Pro
   }
 
   const pend = await pendingInvoicesFor(g.phone);
-  const total = pend.reduce((s, i) => s + i.totalCents, 0);
+  const total = pend.reduce((s, i) => s + i.totalCents - i.creditCents, 0);
 
   async function pay() {
     "use server";
@@ -42,10 +42,10 @@ export default async function PayAllPage({ params, searchParams }: { params: Pro
     let url = "";
     try {
       if (!infinitePayEnabled()) throw new Error("demo");
-      const sum = list.reduce((s, i) => s + i.totalCents, 0);
+      const sum = list.reduce((s, i) => s + i.totalCents - i.creditCents, 0);
       url = await createCheckoutLink({
         orderNsu: `G${grp.code}`,
-        items: list.map((i) => ({ description: `Invoice #${i.code}${i.auction ? ` — ${i.auction.name}` : ""}`, quantity: 1, priceCents: i.totalCents })),
+        items: list.map((i) => ({ description: `Invoice #${i.code}${i.auction ? ` — ${i.auction.name}` : ""}`, quantity: 1, priceCents: i.totalCents - i.creditCents })),
         customer: { name: list[0].name || "Cliente MLPB", phone: grp.phone },
         redirectUrl: `${siteUrl()}/pagamento/retorno`,
         webhookUrl: `${siteUrl()}/api/webhooks/infinitepay`,
@@ -73,7 +73,7 @@ export default async function PayAllPage({ params, searchParams }: { params: Pro
                   {i.auction ? ` · ${i.auction.name}` : ""}
                   <span className={`block text-xs ${i.dueAt < new Date() ? "text-red-300" : "text-slate-500"}`}>vence {fmtDate(i.dueAt)}</span>
                 </span>
-                <span className="whitespace-nowrap">{formatBRL(i.totalCents)}</span>
+                <span className="whitespace-nowrap">{formatBRL(i.totalCents - i.creditCents)}</span>
               </li>
             ))}
           </ul>

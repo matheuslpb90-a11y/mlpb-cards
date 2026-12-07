@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { toBrtParts } from "@/lib/auction-draft";
 import { medalsOf, prizesOf, ranking, totalOf, unmatched } from "@/lib/pokedex";
-import { AliasRow, EventForm, ExternalForm, RecomputeButton } from "./Forms";
+import { AliasRow, DeliverButton, EventForm, ExternalForm, RecomputeButton } from "./Forms";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pokédex MLPB — Painel" };
@@ -15,7 +15,7 @@ export default async function DexAdmin({ searchParams }: { searchParams: Promise
   const s = toBrtParts(tomorrow), end = toBrtParts(new Date(tomorrow.getTime() + 60 * 86400_000));
   const blank = {
     title: "Pokédex MLPB · Complete Kanto", region: "Kanto", dexFrom: 1, dexTo: 151, startDate: s.date, startTime: "00:00", endDate: end.date, endTime: "23:59", public: false,
-    prizes: [{ place: 1, text: "R$ 300 em crédito na loja + frete grátis" }, { place: 2, text: "R$ 150 em crédito na loja + frete grátis" }, { place: 3, text: "R$ 75 em crédito na loja + frete grátis" }],
+    prizes: [{ place: 1, text: "R$ 300 em crédito na loja + frete grátis", creditCents: 30000, frete: 1 }, { place: 2, text: "R$ 150 em crédito na loja + frete grátis", creditCents: 15000, frete: 1 }, { place: 3, text: "R$ 75 em crédito na loja + frete grátis", creditCents: 7500, frete: 1 }],
     medals: [{ pct: 25, points: 250 }, { pct: 50, points: 500 }, { pct: 75, points: 750 }, { pct: 100, points: 1000 }],
   };
   const [rank, miss] = ev ? await Promise.all([ranking(ev.id, 30), unmatched(ev.id)]) : [[], []];
@@ -32,7 +32,7 @@ export default async function DexAdmin({ searchParams }: { searchParams: Promise
         <>
           <EventForm key={ev.id} initial={{ id: ev.id, title: ev.title, region: ev.region, dexFrom: ev.dexFrom, dexTo: ev.dexTo, startDate: toBrtParts(ev.startsAt).date, startTime: toBrtParts(ev.startsAt).time, endDate: toBrtParts(ev.endsAt).date, endTime: toBrtParts(ev.endsAt).time, public: ev.public, prizes: prizesOf(ev).length ? prizesOf(ev) : blank.prizes, medals: medalsOf(ev).length ? medalsOf(ev) : blank.medals }} />
           <section className="card space-y-2 p-4 text-sm">
-            <div className="flex flex-wrap items-center gap-2"><p className="font-bold">🏆 Ranking (com contato)</p><span className="ml-auto"><RecomputeButton id={ev.id} /></span></div>
+            <div className="flex flex-wrap items-center gap-2"><p className="font-bold">🏆 Ranking (com contato)</p><span className="ml-auto flex flex-wrap gap-2"><RecomputeButton id={ev.id} /><DeliverButton id={ev.id} done={!!ev.finishedAt} /></span></div>
             <p className="text-xs text-slate-500">Atualiza sozinho a cada 5 minutos. Contam: pedidos pagos no site, arremates pagos (leilões do site e do grupo) e compras de fora lançadas abaixo — no período do evento.</p>
             {rank.length ? (
               <table className="w-full text-left">

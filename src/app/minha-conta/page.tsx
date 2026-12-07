@@ -48,6 +48,7 @@ export default async function AccountPage() {
         <Link href="/colecao" className="btn-outline">📚 Minha coleção</Link>
         <Link href="/minha-conta/leiloes" className="btn-outline">🗳️ Meus leilões</Link>
         <Link href="/minha-conta/notificacoes" className="btn-outline">🔔 Notificações</Link>
+        <Link href="/minha-conta/carteira" className="btn-outline">💰 Carteira</Link>
         <Link href="/minha-conta/seguranca" className="btn-outline">Segurança da conta</Link>
       </div>
 

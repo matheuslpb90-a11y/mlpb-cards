@@ -38,7 +38,7 @@ export async function cartTotals(lines: CartLine[]) {
   return { totalCards, subtotalCents };
 }
 
-export async function placeOrder(user: User, lines: CartLine[], shippingId: string) {
+export async function placeOrder(user: User, lines: CartLine[], shippingId: string, opts: { useCredit?: boolean; useFreeShipping?: boolean } = {}) {
   const merged = new Map<string, number>();
   for (const l of lines) {
     if (!Number.isInteger(l.quantity) || l.quantity < 1) throw new Error("Quantidade inválida");
@@ -71,15 +71,27 @@ export async function placeOrder(user: User, lines: CartLine[], shippingId: stri
 
     const subtotalCents = items.reduce((s, i) => s + i.card.priceCents * i.quantity, 0);
     const last = await tx.order.findFirst({ orderBy: { code: "desc" }, select: { code: true } });
+    const code = (last?.code ?? 1000) + 1;
+    // carteira MLPB: frete grátis e crédito (gastos aqui; devolvidos se o pedido for cancelado sem pagar)
+    const { spendCredit, spendFreeShipping } = await import("./wallet");
+    let shippingCents = shipping.priceCents;
+    let freeShipVoucher = false;
+    if (opts.useFreeShipping && shipping.id !== ACCUMULATE && shippingCents > 0 && (await spendFreeShipping(tx, user.phone, `Frete grátis no pedido #${code}`, `ORDER-${code}-FRETE`))) {
+      shippingCents = 0;
+      freeShipVoucher = true;
+    }
+    const creditCents = opts.useCredit ? await spendCredit(tx, user.phone, subtotalCents + shippingCents, `Pagamento do pedido #${code}`, `ORDER-${code}-CREDITO`) : 0;
 
     return tx.order.create({
       data: {
-        code: (last?.code ?? 1000) + 1,
+        code,
         userId: user.id,
         shippingMethod: shipping.id === ACCUMULATE ? ACCUMULATE : shipping.label,
-        shippingCents: shipping.priceCents,
+        shippingCents,
         subtotalCents,
-        totalCents: subtotalCents + shipping.priceCents,
+        totalCents: subtotalCents + shippingCents,
+        creditCents,
+        freeShipVoucher,
         items: {
           create: items.map(({ card, quantity }) => ({
             cardId: card.id,
@@ -93,6 +105,12 @@ export async function placeOrder(user: User, lines: CartLine[], shippingId: stri
     });
   });
 
+  // crédito cobriu tudo: já fica pago, sem passar pela InfinitePay
+  if (order.creditCents >= order.totalCents) {
+    await markOrderPaid(order.code, { transactionNsu: "CREDITO" });
+    return `/pedido/${order.code}`;
+  }
+
   if (!infinitePayEnabled()) {
     const url = `/pagamento/demo/${order.code}`;
     await db.order.update({ where: { id: order.id }, data: { paymentUrl: url } });
@@ -100,9 +118,11 @@ export async function placeOrder(user: User, lines: CartLine[], shippingId: stri
   }
 
   try {
-    const items = order.items.map((i) => ({ description: i.name, quantity: i.quantity, priceCents: i.priceCents }));
+    let items = order.items.map((i) => ({ description: i.name, quantity: i.quantity, priceCents: i.priceCents }));
     if (order.shippingCents > 0)
       items.push({ description: `Frete ${order.shippingMethod}`, quantity: 1, priceCents: order.shippingCents });
+    // parte paga com crédito: cobra só o que falta
+    if (order.creditCents > 0) items = [{ description: `Pedido #${order.code} (já descontado crédito MLPB)`, quantity: 1, priceCents: order.totalCents - order.creditCents }];
     const url = await createCheckoutLink({
       orderNsu: String(order.code),
       items,
@@ -124,7 +144,7 @@ export async function markOrderPaid(code: number, info: { transactionNsu?: strin
   const order = await db.order.findUnique({ where: { code } });
   if (!order) return null;
   if (order.status !== "AGUARDANDO_PAGAMENTO") return order;
-  if (info.paidAmountCents !== undefined && info.paidAmountCents < order.totalCents) {
+  if (info.paidAmountCents !== undefined && info.paidAmountCents < order.totalCents - order.creditCents) {
     console.warn(`Pedido ${code}: valor pago (${info.paidAmountCents}) menor que o total (${order.totalCents}).`);
     return order;
   }
@@ -166,8 +186,13 @@ export async function markOrderPaid(code: number, info: { transactionNsu?: strin
 /** Cancela um pedido JÁ PAGO (ex.: teste ou desistência): devolve ao estoque, tira da caixa e tira os pontos.
  *  O dinheiro precisa ser estornado na InfinitePay à parte. */
 export async function cancelPaidOrder(orderId: string) {
-  const order = await db.order.findUnique({ where: { id: orderId }, include: { items: true } });
+  const order = await db.order.findUnique({ where: { id: orderId }, include: { items: true, user: { select: { phone: true } } } });
   if (!order || order.status === "CANCELADO") return;
+  {
+    const { refundWallet } = await import("./wallet");
+    await refundWallet(order.user.phone, "CREDITO", order.creditCents, `Devolução — pedido #${order.code} cancelado`, `ORDER-${order.code}-CREDITO-DEV`).catch(() => {});
+    if (order.freeShipVoucher) await refundWallet(order.user.phone, "FRETE", 1, `Devolução — pedido #${order.code} cancelado`, `ORDER-${order.code}-FRETE-DEV`).catch(() => {});
+  }
   await db.$transaction(async (tx) => {
     for (const item of order.items) await tx.card.update({ where: { id: item.cardId }, data: { stock: { increment: item.quantity } } });
     await tx.order.update({ where: { id: orderId }, data: { status: "CANCELADO", boxId: null } });
@@ -184,4 +209,11 @@ export async function cancelOrder(orderId: string) {
     }
     await tx.order.update({ where: { id: orderId }, data: { status: "CANCELADO" } });
   });
+  // devolve o que tinha saído da carteira
+  const o = await db.order.findUnique({ where: { id: orderId }, include: { user: { select: { phone: true } } } });
+  if (o?.status === "CANCELADO") {
+    const { refundWallet } = await import("./wallet");
+    await refundWallet(o.user.phone, "CREDITO", o.creditCents, `Devolução — pedido #${o.code} cancelado`, `ORDER-${o.code}-CREDITO-DEV`).catch(() => {});
+    if (o.freeShipVoucher) await refundWallet(o.user.phone, "FRETE", 1, `Devolução — pedido #${o.code} cancelado`, `ORDER-${o.code}-FRETE-DEV`).catch(() => {});
+  }
 }

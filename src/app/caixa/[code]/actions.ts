@@ -29,7 +29,7 @@ export async function quoteBoxAction(code: number, token: string, cep: string): 
 export async function requestBoxShippingAction(
   code: number,
   token: string,
-  choice: { kind: "envio"; optionId: string; address: Address } | { kind: "retirada" },
+  choice: { kind: "envio"; optionId: string; address: Address; useFrete?: boolean } | { kind: "retirada" },
 ): Promise<{ url?: string; done?: boolean; error?: string }> {
   try {
     const box = await load(code, token);
@@ -49,7 +49,12 @@ export async function requestBoxShippingAction(
     const options = await quoteShipping(a.cep, await boxItemCount(box.id), balance, { accumulate: false });
     const opt = options.find((o) => o.id === choice.optionId);
     if (!opt) return { error: "Forma de envio indisponível. Calcule de novo." };
-    const free = opt.priceCents === 0 || balance >= (await freeShippingCents());
+    let free = opt.priceCents === 0 || balance >= (await freeShippingCents());
+    // frete grátis da carteira MLPB (prêmio): usa 1 e não cobra o frete
+    if (!free && choice.useFrete) {
+      const { spendFreeShipping } = await import("@/lib/wallet");
+      free = await db.$transaction((tx) => spendFreeShipping(tx, box.phone, `Frete grátis da caixa #${box.code}`, `BOX-${box.code}-FRETE`));
+    }
     await db.box.update({
       where: { id: box.id },
       data: {

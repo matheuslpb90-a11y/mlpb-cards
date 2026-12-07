@@ -6,7 +6,7 @@ import { dexFromName, normalizeCardName, pokemonName } from "./match";
 // Pokédex MLPB: cada Pokémon diferente comprado (pedido pago no site ou arremate pago nos leilões
 // do site e do grupo) dentro do período do evento marca um ✅. Medalhas em 25/50/75/100% dão pontos.
 
-export type Prize = { place: number; text: string };
+export type Prize = { place: number; text: string; creditCents?: number; frete?: number };
 export type Medal = { pct: number; points: number };
 const parse = <T,>(s: string, fb: T): T => { try { return JSON.parse(s) as T; } catch { return fb; } };
 export const prizesOf = (e: { prizesJson: string }) => parse<Prize[]>(e.prizesJson, []);
@@ -139,3 +139,28 @@ export async function dexTick() {
 }
 
 export { pokemonName };
+
+/** Fim do evento: credita os prêmios do ranking na carteira (crédito e fretes grátis). Não entrega duas vezes. */
+export async function deliverPrizes(eventId: string) {
+  const e = await db.dexEvent.findUnique({ where: { id: eventId } });
+  if (!e) return { error: "Evento não encontrado." };
+  const prizes = prizesOf(e).filter((p) => (p.creditCents ?? 0) > 0 || (p.frete ?? 0) > 0);
+  if (!prizes.length) return { error: "Coloque o valor do crédito e/ou fretes grátis nos prêmios antes de entregar." };
+  const rank = await ranking(eventId, 10);
+  const { walletAdd } = await import("../wallet");
+  const lines: string[] = [];
+  for (const p of prizes.sort((a, b) => a.place - b.place)) {
+    const w = rank.find((r) => r.pos === p.place);
+    if (!w) continue;
+    if ((p.creditCents ?? 0) > 0) await walletAdd({ phone: w.participant, name: w.name, kind: "CREDITO", amount: p.creditCents!, reason: `${p.place}º lugar — ${e.title}`, refId: `DEXPRIZE-${e.id}-${p.place}` });
+    if ((p.frete ?? 0) > 0) await walletAdd({ phone: w.participant, name: w.name, kind: "FRETE", amount: p.frete!, reason: `${p.place}º lugar — ${e.title}`, refId: `DEXPRIZE-${e.id}-${p.place}` });
+    lines.push(`${["🥇", "🥈", "🥉"][p.place - 1] ?? `${p.place}º`} *${(w.name || "Treinador").split(" ")[0]}* — ${w.count} Pokémon · ${p.text}`);
+  }
+  await db.dexEvent.update({ where: { id: e.id }, data: { finishedAt: new Date() } });
+  const group = (await db.setting.findUnique({ where: { key: "botGroupId" } }))?.value;
+  if (group && lines.length) {
+    const { sendText } = await import("../zapi");
+    await sendText(group, `🏁 *Fim da ${e.title}!*\n\n${lines.join("\n")}\n\nOs prêmios já estão na carteira MLPB de cada um. Obrigado a todos os treinadores! 🧡`).catch(() => {});
+  }
+  return { ok: `✔ Prêmios entregues para ${lines.length} vencedor(es) — já estão na carteira.` };
+}

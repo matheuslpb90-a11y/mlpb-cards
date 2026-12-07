@@ -92,13 +92,13 @@ export async function quoteShippingAction(lines: CartLine[]): Promise<{ options?
   }
 }
 
-export async function checkoutAction(lines: CartLine[], shippingId: string): Promise<{ url?: string; error?: string }> {
+export async function checkoutAction(lines: CartLine[], shippingId: string, opts: { useCredit?: boolean; useFreeShipping?: boolean } = {}): Promise<{ url?: string; error?: string }> {
   const user = await getCurrentUser();
   if (!user) return { error: "Faça login ou crie seu cadastro para pagar pelo site." };
   if (!profileComplete(user)) return { error: "Para enviar as cartas, complete seu CPF e endereço em Minha conta antes de pagar." };
   if (!shippingId) return { error: "Escolha uma forma de envio." };
   try {
-    const url = await placeOrder(user, lines, shippingId);
+    const url = await placeOrder(user, lines, shippingId, opts);
     return { url };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Não foi possível criar o pedido." };

@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { brt } from "@/lib/auction-draft";
-import { addExternalPurchase, recomputeEvent, type Medal, type Prize } from "@/lib/pokedex";
+import { addExternalPurchase, deliverPrizes, recomputeEvent, type Medal, type Prize } from "@/lib/pokedex";
 import { normalizeCardName } from "@/lib/pokedex/match";
 
 const done = () => { revalidatePath("/admin/pokedex"); revalidatePath("/pokedex"); };
@@ -60,4 +60,13 @@ export async function addExternalAction(input: { phone: string; name: string; so
   await logActivity("points_launch", `Pokédex: compra de fora (${input.source}) de ${phone}: ${cards.length} carta(s)`);
   done();
   return { ok: `✔ ${cards.length} carta(s) lançada(s). Clique em “Recalcular” para atualizar o ranking agora (ou espere até 5 min).` };
+}
+
+export async function deliverPrizesAction(id: string) {
+  await requireAdmin();
+  await recomputeEvent(id);
+  const r = await deliverPrizes(id);
+  await logActivity("points_launch", `Pokédex: prêmios entregues (${id.slice(-6)})`);
+  done();
+  return r;
 }

@@ -191,7 +191,11 @@ export async function invoiceCommandAction(id: string, cmd: "reenviar" | "pago" 
       const inv = await db.invoice.findUnique({ where: { id } });
       if (inv) await markInvoicePaid(inv.code, { transactionNsu: "MANUAL" });
     }
-    if (cmd === "cancelar") await db.invoice.update({ where: { id }, data: { status: "CANCELADO" } });
+    if (cmd === "cancelar") {
+      const inv = await db.invoice.update({ where: { id }, data: { status: "CANCELADO" } });
+      const { refundInvoiceCredit } = await import("@/lib/auctions");
+      await refundInvoiceCredit(inv).catch(() => {});
+    }
     if (cmd === "juntar") {
       const inv = await db.invoice.findUnique({ where: { id } });
       const { payAllMessage } = await import("@/lib/paygroups");

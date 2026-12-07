@@ -203,6 +203,7 @@ export async function paymentTick(now = new Date()) {
         if (winner) await tx.user.update({ where: { id: winner }, data: { unpaidCount: { increment: 1 } } });
         await enqueue(tx, "payment.expired", { invoiceId: inv.id, userId: winner ?? null, itemIds: items.map((i) => i.id) });
       });
+      if (inv.creditCents > 0) await import("../auctions").then((m) => m.refundInvoiceCredit(inv)).catch(() => {});
       continue;
     }
     // lembretes: guardados no próprio invoice (remindedAt = 24h; sentAt não é usado aqui)

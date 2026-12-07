@@ -79,6 +79,8 @@ model Order {
   shippingCents  Int
   subtotalCents  Int
   totalCents     Int
+  creditCents    Int         @default(0) // parte paga com crédito da carteira
+  freeShipVoucher Boolean    @default(false) // usou um frete grátis da carteira
   paymentUrl     String      @default("")
   transactionNsu String      @default("")
   receiptUrl     String      @default("")
@@ -216,6 +218,7 @@ model Invoice {
   name           String    @default("")
   itemsJson      String // [{title, cents}]
   totalCents     Int
+  creditCents    Int       @default(0) // parte paga com crédito da carteira
   // PENDENTE | PAGO | CANCELADO
   status         String    @default("PENDENTE")
   dueAt          DateTime
@@ -704,4 +707,20 @@ model ExternalPurchase {
   createdAt DateTime @default(now())
 
   @@index([at])
+}
+
+
+// Carteira MLPB: crédito em R$ e fretes grátis (prêmios, ajustes do admin…). Chave = telefone sem o 9 extra.
+model WalletEntry {
+  id        String   @id @default(cuid())
+  phone     String
+  name      String   @default("")
+  kind      String // CREDITO (centavos) | FRETE (quantidade)
+  amount    Int // + entra, − sai
+  reason    String   @default("")
+  refId     String   @default("") // evita lançar a mesma coisa duas vezes
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+  @@index([refId])
 }

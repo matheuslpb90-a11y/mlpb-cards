@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addExternalAction, recomputeAction, saveAliasAction, saveDexEventAction, type EventInput } from "./actions";
+import { addExternalAction, deliverPrizesAction, recomputeAction, saveAliasAction, saveDexEventAction, type EventInput } from "./actions";
 
 export function EventForm({ initial }: { initial: EventInput }) {
   const [x, setX] = useState(initial);
@@ -26,8 +26,10 @@ export function EventForm({ initial }: { initial: EventInput }) {
       <div className="space-y-1">
         <p className="font-semibold">🏆 Prêmios do ranking</p>
         {x.prizes.map((p, i) => (
-          <div key={i} className="flex items-center gap-2"><span className="w-8 font-bold">{p.place}º</span>
-            <input className="input" value={p.text} onChange={(e) => set("prizes", x.prizes.map((q, k) => (k === i ? { ...q, text: e.target.value } : q)))} />
+          <div key={i} className="flex flex-wrap items-center gap-2"><span className="w-8 font-bold">{p.place}º</span>
+            <input className="input min-w-[200px] flex-1" placeholder="Texto do prêmio" value={p.text} onChange={(e) => set("prizes", x.prizes.map((q, k) => (k === i ? { ...q, text: e.target.value } : q)))} />
+            <label className="flex items-center gap-1 text-xs">💰 R$<input className="input w-24 !py-1" inputMode="decimal" value={p.creditCents ? String(p.creditCents / 100) : ""} onChange={(e) => set("prizes", x.prizes.map((q, k) => (k === i ? { ...q, creditCents: Math.round(Number(e.target.value.replace(",", ".")) * 100) || 0 } : q)))} /></label>
+            <label className="flex items-center gap-1 text-xs">🚚<input className="input w-14 !py-1" type="number" min={0} value={p.frete ?? 0} onChange={(e) => set("prizes", x.prizes.map((q, k) => (k === i ? { ...q, frete: Number(e.target.value) || 0 } : q)))} /> frete(s)</label>
           </div>
         ))}
       </div>
@@ -95,5 +97,19 @@ export function ExternalForm() {
       <button className="btn-primary" disabled={pending} onClick={() => start(async () => { const r = await addExternalAction(f); setMsg(r.error ?? r.ok ?? ""); if (r.ok) setF({ ...f, cards: "" }); })}>Lançar</button>
       {msg && <p className={msg.startsWith("✔") ? "text-green-300" : "text-red-300"}>{msg}</p>}
     </section>
+  );
+}
+
+export function DeliverButton({ id, done }: { id: string; done: boolean }) {
+  const [msg, setMsg] = useState("");
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <button className="btn-primary" disabled={pending} onClick={() => confirm(done ? "Os prêmios já foram entregues. Rodar de novo só entrega o que faltar (não duplica). Continuar?" : "Entregar os prêmios agora para o top 3 do ranking? O crédito e os fretes vão direto para a carteira e o grupo é avisado.") && start(async () => { const r = await deliverPrizesAction(id); setMsg(r.error ?? r.ok ?? ""); router.refresh(); })}>
+        🏁 Entregar prêmios
+      </button>
+      {msg && <span className={`text-sm ${msg.startsWith("✔") ? "text-green-300" : "text-red-300"}`}>{msg}</span>}
+    </span>
   );
 }

@@ -486,7 +486,7 @@ export async function runSchedule() {
 export async function markInvoicePaid(code: number, info: { transactionNsu?: string; receiptUrl?: string; paidAmountCents?: number; silent?: boolean }) {
   const inv = await db.invoice.findUnique({ where: { code } });
   if (!inv || inv.status !== "PENDENTE") return inv;
-  if (info.paidAmountCents !== undefined && info.paidAmountCents < inv.totalCents) return inv;
+  if (info.paidAmountCents !== undefined && info.paidAmountCents < inv.totalCents - inv.creditCents) return inv;
   const updated = await db.invoice.update({
     where: { id: inv.id },
     data: { status: "PAGO", paidAt: new Date(), transactionNsu: info.transactionNsu ?? "", receiptUrl: info.receiptUrl ?? "" },
@@ -510,4 +510,11 @@ export async function boxNote(boxId?: string | null) {
   const bal = boxBalance(full);
   const free = await freeShippingCents();
   return `\n\n📦 Suas cartas foram para a sua *caixa #${full.code}* (saldo ${formatBRL(bal)}).${bal >= free ? " Frete grátis liberado! 🎉" : ` Faltam ${formatBRL(free - bal)} para o frete grátis.`}\nPeça o envio quando quiser: ${boxUrl(full)}`;
+}
+
+/** Invoice cancelado: devolve o crédito da carteira que tinha sido usado nele. */
+export async function refundInvoiceCredit(inv: { code: number; phone: string; name: string; creditCents: number }) {
+  if (inv.creditCents <= 0) return;
+  const { refundWallet } = await import("./wallet");
+  await refundWallet(inv.phone, "CREDITO", inv.creditCents, `Devolução — invoice #${inv.code} cancelado`, `INV-REFUND-${inv.code}`);
 }

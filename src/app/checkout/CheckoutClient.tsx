@@ -11,9 +11,10 @@ import { checkoutAction, quoteShippingAction } from "../actions";
 type Props = {
   demoMode: boolean;
   user: { name: string; email: string; cep: string; address: string } | null;
+  wallet?: { credit: number; frete: number };
 };
 
-export function CheckoutClient({ user, demoMode }: Props) {
+export function CheckoutClient({ user, demoMode, wallet = { credit: 0, frete: 0 } }: Props) {
   const { items, count, subtotalCents, clear, loaded } = useCart();
   const [method, setMethod] = useState<string | null>(null);
   const [options, setOptions] = useState<ShippingOption[]>([]);
@@ -22,6 +23,8 @@ export function CheckoutClient({ user, demoMode }: Props) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const [whatsName, setWhatsName] = useState(user?.name ?? "");
+  const [useCredit, setUseCredit] = useState(wallet.credit > 0);
+  const [useFrete, setUseFrete] = useState(wallet.frete > 0);
 
   const cartKey = items.map((i) => `${i.cardId}:${i.quantity}`).join(",");
   useEffect(() => {
@@ -42,6 +45,11 @@ export function CheckoutClient({ user, demoMode }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.cep, loaded, cartKey]);
   const shipping = options.find((o) => o.id === method);
+  // carteira MLPB: frete grátis e crédito
+  const freteApplies = useFrete && wallet.frete > 0 && !!shipping && shipping.priceCents > 0 && shipping.id !== "ACUMULAR";
+  const shipCents = freteApplies ? 0 : shipping?.priceCents ?? 0;
+  const creditUse = useCredit ? Math.min(wallet.credit, subtotalCents + shipCents) : 0;
+  const due = subtotalCents + shipCents - creditUse;
 
   if (!loaded) return null;
   if (items.length === 0)
@@ -56,7 +64,7 @@ export function CheckoutClient({ user, demoMode }: Props) {
     if (!method) return setError("Escolha uma forma de envio.");
     setError("");
     startTransition(async () => {
-      const res = await checkoutAction(items.map((i) => ({ cardId: i.cardId, quantity: i.quantity })), method);
+      const res = await checkoutAction(items.map((i) => ({ cardId: i.cardId, quantity: i.quantity })), method, { useCredit, useFreeShipping: freteApplies });
       if (res.error) return setError(res.error);
       if (res.url) {
         clear();
@@ -127,14 +135,27 @@ export function CheckoutClient({ user, demoMode }: Props) {
                 ))}
               </fieldset>
 
+              {(wallet.credit > 0 || wallet.frete > 0) && (
+                <div className="space-y-2 rounded-lg border border-green-700 bg-green-950/30 p-3 text-sm">
+                  <p className="font-bold text-green-300">💰 Sua carteira MLPB</p>
+                  {wallet.frete > 0 && (
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={useFrete} onChange={(e) => setUseFrete(e.target.checked)} /> Usar 1 frete grátis (você tem {wallet.frete}){shipping && shipping.priceCents > 0 && useFrete ? ` — economiza ${formatBRL(shipping.priceCents)}` : ""}</label>
+                  )}
+                  {wallet.credit > 0 && (
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} /> Usar meu crédito ({formatBRL(wallet.credit)} disponível)</label>
+                  )}
+                </div>
+              )}
+              {freteApplies && <div className="flex justify-between text-sm text-green-300"><span>🚚 Frete grátis da carteira</span><span>− {formatBRL(shipping!.priceCents)}</span></div>}
+              {creditUse > 0 && <div className="flex justify-between text-sm text-green-300"><span>💰 Crédito MLPB</span><span>− {formatBRL(creditUse)}</span></div>}
               <div className="flex justify-between border-t pt-3 text-lg font-bold">
-                <span>Total</span>
-                <span>{formatBRL(subtotalCents + (shipping?.priceCents ?? 0))}</span>
+                <span>{creditUse || freteApplies ? "A pagar" : "Total"}</span>
+                <span>{formatBRL(due)}</span>
               </div>
 
               {error && <p className="rounded bg-red-950/60 p-2 text-sm text-red-300">{error}</p>}
               <button className="btn-primary w-full py-3" onClick={pay} disabled={pending || quoting || !method}>
-                {pending ? "Gerando pagamento…" : "Pagar com InfinitePay"}
+                {pending ? "Gerando pagamento…" : method && due <= 0 ? "Finalizar com meu crédito" : "Pagar com InfinitePay"}
               </button>
               {demoMode && (
                 <p className="text-xs text-amber-300">Modo demonstração: a InfinitePay ainda não está configurada (INFINITEPAY_HANDLE).</p>

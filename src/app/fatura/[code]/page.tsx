@@ -7,6 +7,7 @@ import { createCheckoutLink, infinitePayEnabled } from "@/lib/infinitepay";
 import { siteUrl } from "@/lib/orders";
 import { whatsappLink } from "@/lib/whatsapp";
 import { openPayGroup, pendingInvoicesFor } from "@/lib/paygroups";
+import { spendCredit, walletBalance } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Invoice — MLPB Cards", robots: { index: false } };
@@ -31,7 +32,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       url = await createCheckoutLink({
         handle: i.auction?.infinitepayHandle || undefined,
         orderNsu: `F${i.code}`,
-        items: parseJson<{ title: string; cents: number }[]>(i.itemsJson, []).map((x) => ({ description: x.title, quantity: 1, priceCents: x.cents })),
+        // com crédito usado, cobra só o que falta
+        items: i.creditCents > 0
+          ? [{ description: `Invoice #${i.code} (já descontado ${formatBRL(i.creditCents)} de crédito)`, quantity: 1, priceCents: i.totalCents - i.creditCents }]
+          : parseJson<{ title: string; cents: number }[]>(i.itemsJson, []).map((x) => ({ description: x.title, quantity: 1, priceCents: x.cents })),
         customer: { name: i.name || "Cliente MLPB", phone: i.phone },
         redirectUrl: `${siteUrl()}/pagamento/retorno`,
         webhookUrl: `${siteUrl()}/api/webhooks/infinitepay`,
@@ -43,7 +47,26 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     redirect(url);
   }
 
+  /** Usa o crédito da carteira MLPB neste invoice; se cobrir tudo, já fica pago. */
+  async function useCredit() {
+    "use server";
+    const i = await db.invoice.findUnique({ where: { id: inv!.id } });
+    if (!i || i.status !== "PENDENTE") redirect(`/fatura/${code}${qs}`);
+    const used = await db.$transaction(async (tx) => {
+      const n = await spendCredit(tx, i.phone, i.totalCents - i.creditCents, `Pagamento do invoice #${i.code}`, `INV-${i.code}-${Date.now()}`);
+      if (n > 0) await tx.invoice.update({ where: { id: i.id }, data: { creditCents: { increment: n }, paymentUrl: "" } });
+      return n;
+    });
+    if (used > 0 && used >= i.totalCents - i.creditCents) {
+      const { markInvoicePaid } = await import("@/lib/auctions");
+      await markInvoicePaid(i.code, { transactionNsu: "CREDITO" });
+    }
+    redirect(`/fatura/${code}${qs}`);
+  }
+
   const late = inv.status === "PENDENTE" && inv.dueAt < new Date();
+  const due = inv.totalCents - inv.creditCents;
+  const wallet = inv.status === "PENDENTE" ? await walletBalance(inv.phone) : { credit: 0, frete: 0 };
   // outros invoices em aberto do mesmo cliente: oferece pagar tudo junto
   const others = inv.status === "PENDENTE" && !inv.auction?.infinitepayHandle ? await pendingInvoicesFor(inv.phone) : [];
   const group = others.length >= 2 ? await openPayGroup(inv.phone, inv.name) : null;
@@ -60,11 +83,24 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         {items.map((i, k) => <li key={k} className="flex justify-between gap-3 py-2"><span>{i.title}</span><span className="whitespace-nowrap">{formatBRL(i.cents)}</span></li>)}
       </ul>
       <div className="flex justify-between border-t pt-3 text-xl font-bold"><span>Total</span><span>{formatBRL(inv.totalCents)}</span></div>
+      {inv.creditCents > 0 && (
+        <>
+          <div className="flex justify-between text-sm text-green-300"><span>💰 Pago com crédito MLPB</span><span>− {formatBRL(inv.creditCents)}</span></div>
+          {inv.status === "PENDENTE" && <div className="flex justify-between text-lg font-bold text-brand"><span>Falta pagar</span><span>{formatBRL(due)}</span></div>}
+        </>
+      )}
+      {inv.status === "PENDENTE" && wallet.credit > 0 && (
+        <form action={useCredit}>
+          <button className="w-full rounded-xl border-2 border-green-500 bg-green-950/40 py-3 font-bold text-green-300">
+            💰 Usar meu crédito MLPB ({formatBRL(Math.min(wallet.credit, due))}{wallet.credit >= due ? " — paga tudo" : ""})
+          </button>
+        </form>
+      )}
       <p className="text-sm text-slate-500">Vencimento: {fmtDate(inv.dueAt)}</p>
       {erro === "demo" && <p className="rounded bg-amber-950/50 p-2 text-sm text-amber-300">Pagamento online não configurado. Fale com a loja.</p>}
       {erro === "1" && <p className="rounded bg-red-950/60 p-2 text-sm text-red-300">Não foi possível gerar o pagamento agora. Tente novamente ou fale com a loja.</p>}
       {inv.status === "PENDENTE" && (
-        <form action={pay}><button className="btn-primary w-full py-3">Pagar com Pix ou cartão (InfinitePay)</button></form>
+        <form action={pay}><button className="btn-primary w-full py-3">Pagar {inv.creditCents > 0 ? `${formatBRL(due)} ` : ""}com Pix ou cartão (InfinitePay)</button></form>
       )}
       {group && (
         <a href={`/pagar/${group.token}`} className="btn-outline w-full border-brand text-brand-amber">
