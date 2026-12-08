@@ -724,3 +724,20 @@ model WalletEntry {
   @@index([phone])
   @@index([refId])
 }
+
+// ---------------- Notícias de Pokémon TCG (bot posta no grupo) ----------------
+
+model NewsItem {
+  id          String    @id @default(cuid())
+  key         String    @unique
+  title       String
+  titlePt     String    @default("")
+  source      String    @default("")
+  url         String
+  lang        String
+  publishedAt DateTime?
+  postedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([createdAt])
+}

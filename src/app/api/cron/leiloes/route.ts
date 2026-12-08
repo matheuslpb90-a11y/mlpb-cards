@@ -1,9 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { db } from "@/lib/db";
 import { runSchedule } from "@/lib/auctions";
 
 // Agendador: chame a cada minuto (ex.: cron-job.org) com ?key=<chave do Painel → Bot WhatsApp>.
 // Abre e encerra leilões no horário.
+export const maxDuration = 60;
+
 export async function GET(req: Request) {
   const key = new URL(req.url).searchParams.get("key");
   const saved = (await db.setting.findUnique({ where: { key: "botWebhookKey" } }))?.value;
@@ -11,5 +13,7 @@ export async function GET(req: Request) {
   const authorized = (saved && key === saved) || (cronSecret && req.headers.get("authorization") === `Bearer ${cronSecret}`);
   if (!authorized) return NextResponse.json({ ok: false }, { status: 401 });
   const done = await runSchedule();
+  // notícias de Pokémon TCG (pode levar alguns segundos: roda depois da resposta)
+  after(() => import("@/lib/news").then((m) => m.newsTick()).catch(() => {}));
   return NextResponse.json({ ok: true, done });
 }

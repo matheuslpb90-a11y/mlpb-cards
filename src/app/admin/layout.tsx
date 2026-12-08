@@ -26,6 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin/caixas" className="rounded-lg px-3 py-2 hover:bg-slate-100">📦 Caixas</Link>
         <Link href="/admin/envios" className="rounded-lg px-3 py-2 hover:bg-slate-100">📮 Envios</Link>
         <Link href="/admin/bot" className="rounded-lg px-3 py-2 hover:bg-slate-100">🤖 Bot WhatsApp</Link>
+        <Link href="/admin/noticias" className="rounded-lg px-3 py-2 hover:bg-slate-100">📰 Notícias</Link>
         <Link href="/admin/moderacao" className="rounded-lg px-3 py-2 hover:bg-slate-100">🛡️ Moderação</Link>
         <Link href="/admin/pontos" className="rounded-lg px-3 py-2 hover:bg-slate-100">🪙 Pontos</Link>
         <Link href="/admin/pokedex" className="rounded-lg px-3 py-2 hover:bg-slate-100">📕 Pokédex</Link>
