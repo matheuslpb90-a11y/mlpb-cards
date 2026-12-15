@@ -33,6 +33,25 @@ export async function newLmHookKey() {
   return c.key;
 }
 
+export type LmHookEvent = { at: string; type: string; status: "enviado" | "ignorado" | "erro"; detail: string };
+
+/** Guarda os últimos 20 avisos recebidos da Leilomania (o que chegou e o que o bot fez), para conferir no painel. */
+export async function recordLmHook(e: Omit<LmHookEvent, "at">) {
+  const at = new Date().toISOString();
+  await db.setting.upsert({ where: { key: "lmWebhookLastAt" }, create: { key: "lmWebhookLastAt", value: at }, update: { value: at } });
+  const row = await db.setting.findUnique({ where: { key: "lmWebhookRecent" } });
+  let list: LmHookEvent[] = [];
+  try { list = JSON.parse(row?.value || "[]"); } catch {}
+  list = [{ at, ...e }, ...list].slice(0, 20);
+  const value = JSON.stringify(list);
+  await db.setting.upsert({ where: { key: "lmWebhookRecent" }, create: { key: "lmWebhookRecent", value }, update: { value } });
+}
+
+export async function getLmHookRecent(): Promise<LmHookEvent[]> {
+  const row = await db.setting.findUnique({ where: { key: "lmWebhookRecent" } });
+  try { return JSON.parse(row?.value || "[]"); } catch { return []; }
+}
+
 export function keyMatches(expected: string, got: string) {
   const a = Buffer.from(expected), b = Buffer.from(got);
   return a.length > 0 && a.length === b.length && timingSafeEqual(a, b);
