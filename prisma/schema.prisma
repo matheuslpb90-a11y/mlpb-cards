@@ -741,3 +741,15 @@ model NewsItem {
 
   @@index([createdAt])
 }
+
+// Preço de mercado (MYP Cards) de cada carta do estoque, consultado aos poucos pelo cron
+model CardMarket {
+  cardId    String   @id
+  cents     Int?
+  basis     String   @default("")
+  link      String   @default("")
+  error     String   @default("")
+  checkedAt DateTime @default(now())
+
+  @@index([checkedAt])
+}

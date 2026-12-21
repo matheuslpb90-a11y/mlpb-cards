@@ -15,5 +15,7 @@ export async function GET(req: Request) {
   const done = await runSchedule();
   // notícias de Pokémon TCG (pode levar alguns segundos: roda depois da resposta)
   after(() => import("@/lib/news").then((m) => m.newsTick()).catch(() => {}));
+  // preço de mercado (MYP) das cartas do estoque, aos poucos
+  after(() => import("@/lib/market-prices").then((m) => m.marketTick()).catch((e) => console.error("[mercado]", e)));
   return NextResponse.json({ ok: true, done });
 }
