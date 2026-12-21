@@ -31,7 +31,8 @@ export default async function AdminCards({ searchParams }: { searchParams: Promi
           <option value="todas">Todas</option>
         </select>
         <button className="btn-outline">Filtrar</button>
-        <Link href={tipo === "selados" ? "/admin/cartas/nova?tipo=selado" : "/admin/cartas/nova"} className="btn-primary ml-auto">
+        {tipo !== "selados" && <Link href="/admin/cartas/foto" className="btn-outline ml-auto">📸 Cadastrar por foto</Link>}
+        <Link href={tipo === "selados" ? "/admin/cartas/nova?tipo=selado" : "/admin/cartas/nova"} className={`btn-primary ${tipo === "selados" ? "ml-auto" : ""}`}>
           {tipo === "selados" ? "+ Novo produto" : "+ Nova carta"}
         </Link>
       </form>
