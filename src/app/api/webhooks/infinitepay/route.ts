@@ -5,6 +5,7 @@ import { markInvoicePaid } from "@/lib/auctions";
 import { markBoxShippingPaid } from "@/lib/boxes";
 import { markPayGroupPaid } from "@/lib/paygroups";
 import { db } from "@/lib/db";
+import { markJpCardPaid } from "@/lib/jp/card";
 
 // Webhook chamado pela InfinitePay quando um pagamento é aprovado.
 // Por segurança, o pagamento é reconfirmado na API antes de atualizar o pedido.
@@ -13,6 +14,16 @@ export async function POST(req: Request) {
   const orderNsu = String(body?.order_nsu ?? "");
   const transactionNsu = String(body?.transaction_nsu ?? "");
   const slug = String(body?.invoice_slug ?? body?.slug ?? "");
+
+  // MLPB Japão no cartão: order_nsu = "J" + código
+  if (orderNsu.startsWith("J")) {
+    const code = Number(orderNsu.slice(1));
+    if (!code || !transactionNsu || !slug) return NextResponse.json({ ok: false, error: "payload incompleto" }, { status: 400 });
+    const check = await checkPayment({ orderNsu, transactionNsu, slug });
+    if (!check.paid) return NextResponse.json({ ok: false, error: "pagamento não confirmado" }, { status: 400 });
+    await markJpCardPaid(code, { transactionNsu, paidAmountCents: check.paidAmountCents });
+    return NextResponse.json({ ok: true });
+  }
 
   // frete da caixa: order_nsu = "B" + código
   if (orderNsu.startsWith("B")) {

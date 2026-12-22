@@ -16,7 +16,7 @@ function Msg({ state, ok = "Salvo!" }: { state: State; ok?: string }) {
 const reais = (c: number) => (c ? (c / 100).toFixed(2).replace(".", ",") : "");
 
 // ───────── Configurações ─────────
-export function ConfigForm({ cfg }: { cfg: { rate: number; buyerPct: number; marketPct: number; minMarginPct: number; costPerGram: number; pixKey: string; motoArea: string; sellerName: string; sellerDoc: string; sellerAddress: string; sellerEmail: string } }) {
+export function ConfigForm({ cfg }: { cfg: { rate: number; buyerPct: number; marketPct: number; minMarginPct: number; costPerGram: number; pixKey: string; motoArea: string; sellerName: string; sellerDoc: string; sellerAddress: string; sellerEmail: string; cardOn: boolean; cardFeePct: number } }) {
   const [state, action, pending] = useActionState(saveJpConfigAction, undefined);
   const n = (v: number) => String(v).replace(".", ",");
   return (
@@ -29,6 +29,8 @@ export function ConfigForm({ cfg }: { cfg: { rate: number; buyerPct: number; mar
         <div><label className="label">Frete internacional estimado por grama (R$) — só estimativa da caixa</label><input name="costPerGram" defaultValue={n(cfg.costPerGram)} className="input" inputMode="decimal" required /></div>
         <div><label className="label">Chave Pix</label><input name="pixKey" defaultValue={cfg.pixKey} className="input" /></div>
         <div className="sm:col-span-3"><label className="label">Onde a entrega por moto (Uber) atende — o cliente vê</label><input name="motoArea" defaultValue={cfg.motoArea} className="input" placeholder="ex.: Goiânia e Aparecida de Goiânia" /></div>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="cardOn" defaultChecked={cfg.cardOn} /> Aceitar cartão de crédito (InfinitePay), com a taxa paga pelo comprador</label>
+        <div><label className="label">Taxa do cartão para o comprador (%)</label><input name="cardFeePct" defaultValue={n(cfg.cardFeePct)} className="input" inputMode="decimal" /></div>
         <p className="text-sm font-semibold sm:col-span-3">Identificação nos Termos (exigida por lei no comércio eletrônico)</p>
         <div><label className="label">Nome ou razão social</label><input name="sellerName" defaultValue={cfg.sellerName} className="input" /></div>
         <div><label className="label">CPF ou CNPJ</label><input name="sellerDoc" defaultValue={cfg.sellerDoc} className="input" /></div>

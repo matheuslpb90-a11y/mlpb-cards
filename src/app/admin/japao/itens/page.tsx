@@ -1,3 +1,4 @@
+import { jpCardPaidRefs } from "@/lib/jp/card";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { asAdmin } from "@/lib/jp/db";
@@ -10,6 +11,7 @@ import { bulkItemsAction } from "../actions";
 export const dynamic = "force-dynamic";
 
 export default async function JpItens({ searchParams }: { searchParams: Promise<{ cliente?: string; status?: string; pago?: string }> }) {
+  const cardRefs = await jpCardPaidRefs();
   const sp = await searchParams;
   const where: Prisma.JpItemWhereInput = {
     ...(sp.cliente ? { userId: sp.cliente } : {}),
@@ -87,7 +89,7 @@ export default async function JpItens({ searchParams }: { searchParams: Promise<
                     <td className="p-2 tabular-nums">{formatReais(i.priceCents)}{i.floorUsed && <span title="Trava de preço mínimo usada"> ⚠️</span>}{i.priceOverride && <span title="Preço manual"> ✍️</span>}</td>
                     <td className="p-2 tabular-nums">{formatReais(c.costCents)}</td>
                     <td className={`p-2 tabular-nums ${profit < 0 ? "text-red-300" : "text-green-300"}`}>{formatReais(profit)}<br /><span className="text-xs">{i.priceCents ? ((profit / i.priceCents) * 100).toFixed(1).replace(".", ",") : "0"}%</span></td>
-                    <td className="p-2">{i.paidAt ? <Badge tone="green">Confirmado</Badge> : <Badge tone="amber">Pendente</Badge>}</td>
+                    <td className="p-2">{i.paidAt ? <Badge tone="green">{cardRefs.has(i.id) ? "Cartão ✓" : "Confirmado"}</Badge> : <Badge tone="amber">Pendente</Badge>}</td>
                     <td className="p-2"><Badge tone={ITEM_TONE[i.status]}>{JP_ITEM_LABEL[i.status]}</Badge></td>
                     <td className="p-2">{i.packageId ? <Link href={`/admin/japao/pacotes/${i.packageId}`} className="text-brand underline">#{pkgCode.get(i.packageId)}</Link> : "—"}</td>
                   </tr>

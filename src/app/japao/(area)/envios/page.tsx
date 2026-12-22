@@ -5,6 +5,8 @@ import { correiosLink, formatReais, JP_CONDITION_LABEL, JP_DELIVERY_LABEL, JP_DE
 import { CopyText } from "@/components/admin/CopyText";
 import { Badge, DELIVERY_TONE, JpPhoto, PKG_TONE, Timeline } from "@/components/jp/JpBits";
 import { JpShipForm } from "@/components/jp/JpShipForm";
+import { JpCardPay } from "@/components/jp/JpCardPay";
+import { jpCardTotal } from "@/lib/jp/pricing";
 
 export const metadata = { title: "Envios — MLPB Japão" };
 
@@ -13,6 +15,9 @@ const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paul
 export default async function JpEnvios() {
   const user = await requireUser("/japao/envios");
   const [items, ship, cfg] = await Promise.all([clientItems(user.id), clientShipping(user.id), getJpPublicConfig()]);
+  const card = cfg.cardOn;
+  const cardQuotes: Record<string, { baseCents: number; feeCents: number; totalCents: number; feePct: number } | undefined> = {};
+  for (const c of ship.charges) if (!c.paidAt && c.amountCents > 0) cardQuotes[c.id] = { ...jpCardTotal(c.amountCents, cfg.cardFeePct), feePct: cfg.cardFeePct };
   const list = ship.lists[0];
   const frozen = list ? ship.listItems.filter((l) => l.listId === list.id) : [];
   const eligible = frozen.map((l) => ({ ...items.find((i) => i.id === l.itemId)!, selected: l.selected })).filter((i) => i.id && !i.packageId);
@@ -89,6 +94,7 @@ export default async function JpEnvios() {
                         <code className="break-all rounded bg-black/40 px-2 py-1 text-brand-amber">{cfg.pixKey}</code> <CopyText text={cfg.pixKey} label="📋 Copiar chave Pix" />
                       </p>
                     )}
+                    {card && cardQuotes[c.id] && <JpCardPay kind="ENVIO" chargeId={c.id} {...cardQuotes[c.id]!} />}
                   </div>
                 )}
                 <p className="pt-1 text-xs text-slate-500">

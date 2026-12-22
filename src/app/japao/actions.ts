@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
 import { onlyDigits } from "@/lib/money";
 import { attempts, recordAttempt } from "@/lib/rate-limit";
+import { startJpCardPayment } from "@/lib/jp/card";
 import { clientAcceptTerms, clientAnswerQuote, clientCreateRequest, clientJoinList } from "@/lib/jp/client-data";
 
 type State = { error?: string; ok?: boolean } | undefined;
@@ -155,4 +156,19 @@ export async function joinListAction(_: State, form: FormData): Promise<State> {
   revalidatePath("/japao/envios");
   revalidatePath("/japao/pedidos");
   return { ok: true };
+}
+
+/** Pagar no cartão (InfinitePay) com a taxa do comprador: itens em aberto ou uma cobrança de envio. */
+export async function jpCardPayAction(_: State, form: FormData): Promise<State> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Faça login novamente." };
+  const kind = form.get("kind") === "ENVIO" ? "ENVIO" : "ITENS";
+  const chargeId = String(form.get("chargeId") ?? "") || undefined;
+  let url: string;
+  try {
+    url = await startJpCardPayment(user.id, kind, chargeId);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Não foi possível gerar o pagamento." };
+  }
+  redirect(url);
 }

@@ -16,11 +16,12 @@ export default async function JpTermos() {
   return (
     <article className="mx-auto max-w-3xl space-y-3 leading-relaxed">
       <h1 className="text-2xl font-bold">Termos do serviço de encomenda — MLPB Japão</h1>
-      <p className="text-sm text-slate-500">Versão 2 · vigente desde 22 de dezembro de 2026. Você pode salvar ou imprimir esta página a qualquer momento.</p>
+      <p className="text-sm text-slate-500">Versão 3 · vigente desde 22 de dezembro de 2026. Você pode salvar ou imprimir esta página a qualquer momento.</p>
 
       <div className="rounded-lg border border-slate-300 p-3 text-sm">
         <p className="font-semibold">Resumo do que você precisa saber antes de contratar</p>
         <ul className="mt-1 list-disc space-y-1 pl-5">
+          <li>Pagamento por Pix sem taxa, ou por cartão de crédito com a taxa do cartão mostrada antes de pagar.</li>
           <li>O valor da cotação é o preço do item. O frete internacional, o imposto de importação e o frete nacional são cobrados depois, numa cobrança única, quando a caixa chega na MLPB, pelo valor efetivamente pago, sem acréscimo.</li>
           <li>Na caixa compartilhada, o frete é dividido pelo peso e o imposto pelo valor dos itens de cada cliente.</li>
           <li>Você pode cancelar sem custo antes da compra no Japão e pode desistir em até 7 dias depois de receber o item, com devolução integral do que pagou.</li>
@@ -49,7 +50,7 @@ export default async function JpTermos() {
       <p>Você acompanha cada etapa na área do cliente, com a data e o código de rastreio de cada envio.</p>
 
       <H>3. Preço do item e pagamento</H>
-      <p>O preço da cotação já inclui a compra no Japão, as taxas do fornecedor e o serviço da MLPB Cards. O preço só fica garantido depois do aceite e do pagamento, porque o item pode ser vendido a outra pessoa no Japão. Os pagamentos são feitos por Pix, na chave informada na área do cliente, e são confirmados pela MLPB Cards.</p>
+      <p>O preço da cotação já inclui a compra no Japão, as taxas do fornecedor e o serviço da MLPB Cards. O preço só fica garantido depois do aceite e do pagamento, porque o item pode ser vendido a outra pessoa no Japão. Você pode pagar por Pix, na chave informada na área do cliente, sem taxa, ou por cartão de crédito, pela InfinitePay. No cartão é cobrada uma taxa, mostrada em separado com o valor total antes de você confirmar o pagamento (a diferença de preço por meio de pagamento é autorizada pela <a className="text-brand hover:underline" href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13455.htm">Lei 13.455/2017</a>). O mesmo vale para a cobrança do envio (item 4).</p>
 
       <H>4. Frete internacional, imposto e entrega</H>
       <p>Esses valores dependem do peso da caixa, do valor declarado e da tributação aplicada na chegada ao Brasil, por isso só são conhecidos quando a caixa chega. Eles são cobrados numa cobrança única, que mostra cada parte em separado:</p>
@@ -74,7 +75,7 @@ export default async function JpTermos() {
       <p>Você pode cancelar o pedido sem nenhum custo enquanto o item não tiver sido comprado no Japão. Se o item ficar indisponível antes da compra, você escolhe entre receber de volta tudo o que pagou, em até 5 dias úteis, ou aceitar outro item equivalente que lhe for oferecido (<a className="text-brand hover:underline" href="https://www.planalto.gov.br/ccivil_03/leis/l8078.htm">CDC, art. 35</a>).</p>
 
       <H>7. Direito de arrependimento</H>
-      <p>Como a contratação é feita pela internet, você pode desistir da compra em até <strong>7 dias</strong> contados do recebimento do item, sem precisar dar motivo (<a className="text-brand hover:underline" href="https://www.planalto.gov.br/ccivil_03/leis/l8078.htm">CDC, art. 49</a>). Para isso, avise pelo WhatsApp ou pelo e-mail de atendimento; a MLPB Cards confirma o recebimento do pedido de imediato. Todos os valores pagos, inclusive frete e tributos, são devolvidos por Pix, corrigidos, e o custo de devolução do item é da MLPB Cards. O item deve ser devolvido como foi recebido.</p>
+      <p>Como a contratação é feita pela internet, você pode desistir da compra em até <strong>7 dias</strong> contados do recebimento do item, sem precisar dar motivo (<a className="text-brand hover:underline" href="https://www.planalto.gov.br/ccivil_03/leis/l8078.htm">CDC, art. 49</a>). Para isso, avise pelo WhatsApp ou pelo e-mail de atendimento; a MLPB Cards confirma o recebimento do pedido de imediato. Todos os valores pagos, inclusive frete, tributos e taxa do cartão, são devolvidos, corrigidos (por Pix ou por estorno no cartão, conforme o meio usado), e o custo de devolução do item é da MLPB Cards. O item deve ser devolvido como foi recebido.</p>
 
       <H>8. Condição do item, defeitos e divergências</H>
       <p>A condição informada na cotação (NM, SP, MP, HP ou Lacrado) segue a descrição e as fotos do vendedor japonês e é conferida pela MLPB Cards quando a caixa chega. Se o item chegar com defeito ou diferente do anunciado, avise em até <strong>90 dias</strong> depois do recebimento; para defeito que só aparece com o tempo, o prazo conta de quando ele for percebido (<a className="text-brand hover:underline" href="https://www.planalto.gov.br/ccivil_03/leis/l8078.htm">CDC, art. 26</a>). Se o problema não for resolvido em até 30 dias, você escolhe entre a troca por outro item equivalente, a devolução do valor pago, corrigido, ou um desconto proporcional (<a className="text-brand hover:underline" href="https://www.planalto.gov.br/ccivil_03/leis/l8078.htm">CDC, art. 18</a>).</p>

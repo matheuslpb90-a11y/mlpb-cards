@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "../db";
 import { requireAdmin } from "../auth";
+import { infinitePayEnabled } from "../infinitepay";
 import { JP_DEFAULTS, type JpConfig } from "./pricing";
 
 /**
@@ -47,6 +48,11 @@ export function asCustomer<T>(userId: string, fn: (tx: Tx) => Promise<T>) {
   return scoped(userId, false, fn);
 }
 
+/** Como o próprio sistema (ex.: webhook de pagamento já conferido na InfinitePay). Só use no servidor, depois de validar. */
+export function asSystem<T>(fn: (tx: Tx) => Promise<T>) {
+  return scoped("system", true, fn);
+}
+
 /** Como administrador (confere o login de admin antes). */
 export async function asAdmin<T>(fn: (tx: Tx) => Promise<T>) {
   const admin = await requireAdmin();
@@ -68,7 +74,7 @@ export async function getJpConfig(): Promise<JpConfig> {
 /** O que o cliente pode saber da configuração. */
 export async function getJpPublicConfig() {
   const c = await getJpConfig();
-  return { pixKey: c.pixKey, motoArea: c.motoArea, sellerName: c.sellerName, sellerDoc: c.sellerDoc, sellerAddress: c.sellerAddress, sellerEmail: c.sellerEmail };
+  return { pixKey: c.pixKey, motoArea: c.motoArea, sellerName: c.sellerName, sellerDoc: c.sellerDoc, sellerAddress: c.sellerAddress, sellerEmail: c.sellerEmail, cardOn: c.cardOn && infinitePayEnabled(), cardFeePct: c.cardFeePct };
 }
 
 export async function saveJpConfig(cfg: JpConfig) {

@@ -70,6 +70,7 @@ export default async function JpComprar() {
                       <p className="text-slate-500">A chave Pix será informada pela loja.</p>
                     )}
                     <p className="text-xs text-slate-500">Depois de pagar, mande o comprovante no WhatsApp da loja. A confirmação é feita manualmente.</p>
+                    {cfg.cardOn && <a href="/japao/pedidos" className="text-sm text-brand underline">💳 Prefere cartão de crédito? Pague em Pedidos (com taxa do cartão).</a>}
                   </div>
                 ))}
             </article>

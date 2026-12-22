@@ -1,3 +1,4 @@
+import { jpCardPaidRefs } from "@/lib/jp/card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asAdmin, getJpConfig } from "@/lib/jp/db";
@@ -15,6 +16,7 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.mlpbcards.com.br";
 const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
 export default async function JpPacote({ params }: { params: Promise<{ id: string }> }) {
+  const cardRefs = await jpCardPaidRefs();
   const { id } = await params;
   const cfg = await getJpConfig();
   const data = await asAdmin(async (tx) => {
@@ -129,7 +131,7 @@ export default async function JpPacote({ params }: { params: Promise<{ id: strin
                 <div className="space-y-2 rounded-lg border border-slate-200 p-2 text-sm">
                   <p>
                     Frete {formatReais(c.freightCents)} + imposto {formatReais(c.taxCents)} + nacional {formatReais(c.nationalCents)} = <strong>{formatReais(c.amountCents)}</strong>{" "}
-                    {c.paidAt ? <Badge tone="green">Pago</Badge> : <Badge tone="amber">Pendente</Badge>}
+                    {c.paidAt ? <Badge tone="green">{cardRefs.has(c.id) ? `Pago no cartão (taxa ${formatReais(cardRefs.get(c.id)!)})` : "Pago"}</Badge> : <Badge tone="amber">Pendente</Badge>}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     {c.deliveryStatus === "PENDENTE" && (

@@ -4,6 +4,8 @@ import { clientItems } from "@/lib/jp/client-data";
 import { formatReais, jpBalance } from "@/lib/jp/format";
 import { CopyText } from "@/components/admin/CopyText";
 import { JpItemsList } from "@/components/jp/JpItemsList";
+import { JpCardPay } from "@/components/jp/JpCardPay";
+import { jpCardQuote } from "@/lib/jp/card";
 
 export const metadata = { title: "Pedidos — MLPB Japão" };
 
@@ -12,6 +14,7 @@ export default async function JpPedidos() {
   const [items, cfg] = await Promise.all([clientItems(user.id), getJpPublicConfig()]);
   const { paid, pending } = jpBalance(items);
   const saved = items.reduce((s, i) => s + i.savingsCents, 0);
+  const card = pending > 0 ? await jpCardQuote(user.id, "ITENS") : null;
   const inSupplier = items.filter((i) => i.status === "ARMAZEM" || i.status === "NA_LISTA").length;
 
   return (
@@ -38,6 +41,7 @@ export default async function JpPedidos() {
               <CopyText text={cfg.pixKey} label="📋 Copiar chave Pix" />
             </div>
           )}
+          {card && <JpCardPay kind="ITENS" baseCents={card.baseCents} feeCents={card.feeCents} totalCents={card.totalCents} feePct={card.feePct} />}
         </div>
       )}
       <JpItemsList

@@ -15,9 +15,11 @@ export type JpConfig = {
   sellerDoc: string;
   sellerAddress: string;
   sellerEmail: string;
+  cardOn: boolean; // aceita cartão (InfinitePay)
+  cardFeePct: number; // acréscimo pago pelo comprador no cartão (%)
 };
 
-export const JP_DEFAULTS: JpConfig = { rate: 0.037, buyerPct: 20, marketPct: 45, minMarginPct: 30, costPerGram: 0.14, pixKey: "", motoArea: "", sellerName: "", sellerDoc: "", sellerAddress: "", sellerEmail: "" };
+export const JP_DEFAULTS: JpConfig = { rate: 0.037, buyerPct: 20, marketPct: 45, minMarginPct: 30, costPerGram: 0.14, pixKey: "", motoArea: "", sellerName: "", sellerDoc: "", sellerAddress: "", sellerEmail: "", cardOn: false, cardFeePct: 0 };
 
 export type JpPriceInput = { yen: number; weightG: number; mypCents: number; ligaCents: number };
 export type JpPriceResult = {
@@ -103,4 +105,10 @@ export function jpRealCost(i: { yen: number; rate: number; buyerPct: number }) {
 /** Frete estimado de um pacote pelo peso. */
 export function jpShipEstimate(weightG: number, costPerGram: number) {
   return Math.round(Math.max(0, weightG) * costPerGram * 100);
+}
+
+/** Valor no cartão com a taxa paga pelo comprador (arredonda para cima). */
+export function jpCardTotal(baseCents: number, feePct: number) {
+  const total = Math.ceil(baseCents * (1 + Math.max(0, feePct) / 100));
+  return { baseCents, feeCents: total - baseCents, totalCents: total };
 }

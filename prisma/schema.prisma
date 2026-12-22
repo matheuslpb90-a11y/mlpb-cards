@@ -950,3 +950,22 @@ model JpShipCharge {
   @@unique([packageId, userId])
   @@index([userId])
 }
+
+/// Pagamento por cartão (InfinitePay) do MLPB Japão. A taxa do cartão é paga pelo comprador (Lei 13.455/2017).
+/// order_nsu na InfinitePay = "J" + code. Tabela só do servidor: o cliente nunca a consulta direto.
+model JpCardPayment {
+  id             String    @id @default(cuid())
+  code           Int       @unique @default(autoincrement())
+  userId         String
+  kind           String    // ITENS | ENVIO
+  refsJson       String    @default("[]") // ids dos itens ou da cobrança de envio
+  baseCents      Int
+  feeCents       Int
+  totalCents     Int
+  status         String    @default("PENDENTE") // PENDENTE | PAGO
+  transactionNsu String    @default("")
+  paidAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId])
+}
