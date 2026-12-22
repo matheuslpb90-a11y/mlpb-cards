@@ -5,6 +5,7 @@ import { getCurrentUser } from "./auth";
 
 export const ACTIVITY_LABELS: Record<string, string> = {
   login: "Login",
+  jp: "MLPB Japão",
   box_status_changed: "Caixa: status",
   box_shipping_paid_toggled: "Caixa: frete pago",
   box_updated: "Caixa: editada",

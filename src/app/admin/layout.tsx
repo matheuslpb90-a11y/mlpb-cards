@@ -21,6 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin/cartas/nova?tipo=selado" className="rounded-lg px-3 py-2 hover:bg-slate-100">+ Novo selado</Link>
         <Link href="/admin/importar" className="rounded-lg px-3 py-2 hover:bg-slate-100">Importar CSV</Link>
         <Link href="/admin/pedidos" className="rounded-lg px-3 py-2 hover:bg-slate-100">Pedidos</Link>
+        <Link href="/admin/japao" className="rounded-lg px-3 py-2 hover:bg-slate-100">🇯🇵 MLPB Japão</Link>
         <Link href="/admin/leiloes" className="rounded-lg px-3 py-2 hover:bg-slate-100">🔨 Leilões</Link>
         <Link href="/admin/leiloes-site" className="rounded-lg px-3 py-2 hover:bg-slate-100">🗳️ Leilões no site</Link>
         <Link href="/admin/faturas" className="rounded-lg px-3 py-2 hover:bg-slate-100">🧾 Invoices</Link>

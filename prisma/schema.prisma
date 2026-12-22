@@ -753,3 +753,183 @@ model CardMarket {
 
   @@index([checkedAt])
 }
+
+// ───────────── MLPB Japão (encomendas do Japão) ─────────────
+// Segurança no banco (prisma/jp-rls.sql): segurança por linha nas tabelas e, para o cliente,
+// só as views jp_client_* (preço final, referências e economia — sem custo, ienes, câmbio nem margem).
+
+model JpProfile {
+  userId     String   @id
+  termsAt    DateTime // aceitou os Termos do serviço de encomenda
+  privacyAt  DateTime // aceitou a Política de Privacidade (LGPD)
+  termsVer   String   @default("1")
+  createdAt  DateTime @default(now())
+}
+
+model JpRequest {
+  id            String    @id @default(cuid())
+  userId        String
+  // o que o cliente pediu
+  description   String
+  link          String    @default("")
+  photosJson    String    @default("[]")
+  note          String    @default("")
+  status        String    @default("AGUARDANDO") // AGUARDANDO | COTADO | ACEITO | RECUSADO
+  // cotação (cliente vê: título, condição, quantidade, foto, preço final, referências)
+  title         String    @default("")
+  condition     String    @default("NM")
+  quantity      Int       @default(1)
+  photo         String    @default("")
+  quoteNote     String    @default("")
+  priceCents    Int       @default(0)
+  // só admin (o cliente vê apenas a economia calculada pela view)
+  mypCents      Int       @default(0)
+  mypLink       String    @default("")
+  ligaCents     Int       @default(0)
+  ligaLink      String    @default("")
+  priceOverride Boolean   @default(false) // preço final digitado pelo admin
+  jpLink        String    @default("")
+  yen           Int       @default(0)
+  weightG       Int       @default(0)
+  rate          Float     @default(0)
+  buyerPct      Float     @default(0)
+  marketPct     Float     @default(0)
+  minMarginPct  Float     @default(0)
+  costPerGram   Float     @default(0)
+  costCents     Int       @default(0)
+  marketCents   Int       @default(0)
+  minCents      Int       @default(0)
+  floorUsed     Boolean   @default(false)
+  quotedAt      DateTime?
+  answeredAt    DateTime?
+  itemId        String?
+  createdAt     DateTime  @default(now())
+
+  @@index([userId])
+  @@index([status])
+}
+
+model JpItem {
+  id            String    @id @default(cuid())
+  userId        String
+  requestId     String?
+  // cliente vê
+  name          String
+  photo         String    @default("")
+  quantity      Int       @default(1) // quantidade de cartas
+  condition     String    @default("NM") // NM | SP | MP | HP | LACRADO
+  weightG       Int       @default(0)
+  priceCents    Int       @default(0) // valor pago pelo cliente (só o item; frete é cobrado no envio)
+  paidAt        DateTime? // pagamento confirmado pelo admin (Pix registrado manualmente)
+  // COMPRADO | A_CAMINHO | ARMAZEM (chegou no fornecedor) | NA_LISTA | ENVIADO | NO_BRASIL | ENTREGUE
+  status        String    @default("COMPRADO")
+  packageId     String?
+  // só admin
+  mypCents      Int       @default(0)
+  mypLink       String    @default("")
+  ligaCents     Int       @default(0)
+  ligaLink      String    @default("")
+  priceOverride Boolean   @default(false)
+  jpLink        String    @default("")
+  yen           Int       @default(0)
+  rate          Float     @default(0)
+  buyerPct      Float     @default(0)
+  marketPct     Float     @default(0)
+  minMarginPct  Float     @default(0)
+  costPerGram   Float     @default(0)
+  costCents     Int       @default(0) // custo do item (ienes × câmbio × (1 + compradora))
+  marketCents   Int       @default(0)
+  minCents      Int       @default(0)
+  floorUsed     Boolean   @default(false)
+  note          String    @default("")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([packageId])
+}
+
+/// Lista de envio da semana: ao abrir, congela os itens que já chegaram no fornecedor.
+model JpShipList {
+  id        String    @id @default(cuid())
+  closesAt  DateTime
+  status    String    @default("ABERTA") // ABERTA | FECHADA
+  closedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status])
+}
+
+/// Itens elegíveis congelados na abertura da lista (um por item por lista).
+model JpListItem {
+  id       String  @id @default(cuid())
+  listId   String
+  itemId   String
+  userId   String
+  selected Boolean @default(false)
+
+  @@unique([listId, itemId])
+  @@index([userId])
+}
+
+/// Inscrição do cliente na lista (individual ou em grupo).
+model JpShipEntry {
+  id          String    @id @default(cuid())
+  listId      String
+  userId      String
+  groupId     String?
+  termsAt     DateTime? // termo de responsabilidade do envio em grupo
+  confirmedAt DateTime  @default(now())
+
+  @@unique([listId, userId])
+  @@index([groupId])
+}
+
+/// Envio em grupo: o pacote vai no nome, endereço e CPF do recebedor.
+model JpShipGroup {
+  id         String   @id @default(cuid())
+  listId     String
+  code       String   @unique // código de convite
+  receiverId String
+  createdAt  DateTime @default(now())
+
+  @@index([listId])
+}
+
+model JpPackage {
+  id             String    @id @default(cuid())
+  code           String
+  listId         String?
+  groupId        String?
+  receiverId     String    @default("")
+  // ABERTO (aguardando pesagem) | COBRANDO (frete cobrado) | ENVIADO | NO_BRASIL | ENTREGUE
+  status         String    @default("ABERTO")
+  shipTotalCents Int       @default(0) // frete real (cobrado dos clientes, rateado por peso)
+  tracking       String    @default("")
+  recipientCpf   String    @default("")
+  cpfConfirmedAt DateTime? // recebedor confirmou o cadastro no Minhas Importações
+  remind24At     DateTime?
+  remind72At     DateTime?
+  note           String    @default("")
+  sentAt         DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([receiverId])
+}
+
+/// Cobrança do frete de cada cliente em um pacote (Pix registrado manualmente).
+model JpShipCharge {
+  id          String    @id @default(cuid())
+  packageId   String
+  userId      String
+  weightG     Int       @default(0)
+  amountCents Int       @default(0)
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([packageId, userId])
+  @@index([userId])
+}
