@@ -35,7 +35,7 @@ export async function saveJpConfigAction(_: State, form: FormData): Promise<Stat
   if (!marketPct || marketPct > 300) return { error: "Percentual MLPB inválido." };
   if (minMarginPct == null || minMarginPct > 500) return { error: "Margem mínima inválida." };
   if (costPerGram == null || costPerGram > 100) return { error: "Frete estimado por grama inválido." };
-  await saveJpConfig({ rate, buyerPct, marketPct, minMarginPct, costPerGram, pixKey: str(form, "pixKey", 200), motoArea: str(form, "motoArea", 120) });
+  await saveJpConfig({ rate, buyerPct, marketPct, minMarginPct, costPerGram, pixKey: str(form, "pixKey", 200), motoArea: str(form, "motoArea", 120), sellerName: str(form, "sellerName", 120), sellerDoc: str(form, "sellerDoc", 30), sellerAddress: str(form, "sellerAddress", 200), sellerEmail: str(form, "sellerEmail", 120) });
   await logActivity("jp", `Configurações: câmbio ${rate}, compradora ${buyerPct}%, MLPB ${marketPct}% da referência, margem mín. ${minMarginPct}%, ${costPerGram}/g`);
   revalidateAll();
   return { ok: true };
