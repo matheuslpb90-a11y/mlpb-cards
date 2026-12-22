@@ -68,7 +68,7 @@ export async function getJpConfig(): Promise<JpConfig> {
 /** O que o cliente pode saber da configuração. */
 export async function getJpPublicConfig() {
   const c = await getJpConfig();
-  return { pixKey: c.pixKey };
+  return { pixKey: c.pixKey, motoArea: c.motoArea };
 }
 
 export async function saveJpConfig(cfg: JpConfig) {

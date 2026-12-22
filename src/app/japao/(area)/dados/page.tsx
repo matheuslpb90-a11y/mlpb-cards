@@ -22,7 +22,7 @@ export default async function JpDados() {
       </section>
       <section className="card space-y-3 p-4">
         <h2 className="font-semibold">Exportar relatório</h2>
-        <p className="text-sm text-slate-500">Seus itens com data, condição, quantidade, valor pago, economia, status, pacote, tipo de envio (individual ou em grupo) e rastreio, mais o frete pago por pacote. O imposto não aparece: ele é pago direto aos Correios. Deixe as datas em branco para baixar tudo.</p>
+        <p className="text-sm text-slate-500">Seus itens com data, condição, quantidade, valor pago, economia, status, caixa e rastreio, mais o que você pagou em cada envio (frete internacional, imposto e frete nacional) e se a caixa foi compartilhada ou só sua. Deixe as datas em branco para baixar tudo.</p>
         <form action="/api/japao/relatorio" method="get" className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">De</label><input type="date" name="de" className="input" /></div>
@@ -31,7 +31,7 @@ export default async function JpDados() {
           <div className="flex flex-wrap gap-2">
             <button name="formato" value="xlsx" className="btn-primary flex-1 sm:flex-none">⬇️ Exportar .xlsx</button>
             <button name="formato" value="csv" className="btn-outline flex-1 sm:flex-none">⬇️ .csv itens</button>
-            <button name="tabela" value="fretes" className="btn-outline flex-1 sm:flex-none">⬇️ .csv fretes</button>
+            <button name="tabela" value="fretes" className="btn-outline flex-1 sm:flex-none">⬇️ .csv envios</button>
           </div>
         </form>
       </section>

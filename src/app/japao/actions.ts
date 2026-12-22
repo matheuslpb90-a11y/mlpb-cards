@@ -8,7 +8,7 @@ import { cookies } from "next/headers";
 import { getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
 import { onlyDigits } from "@/lib/money";
 import { attempts, recordAttempt } from "@/lib/rate-limit";
-import { clientAcceptTerms, clientAnswerQuote, clientConfirmCpf, clientCreateRequest, clientJoinList } from "@/lib/jp/client-data";
+import { clientAcceptTerms, clientAnswerQuote, clientCreateRequest, clientJoinList } from "@/lib/jp/client-data";
 
 type State = { error?: string; ok?: boolean } | undefined;
 
@@ -123,9 +123,8 @@ export async function changePasswordAction(_: State, form: FormData): Promise<St
 // ───────── Envios ─────────
 const JOIN_ERRORS: Record<string, string> = {
   lista_fechada: "A lista de envio desta semana já fechou.",
-  termo: "Para envio em grupo, aceite o termo de responsabilidade.",
-  codigo_invalido: "Código de convite não encontrado nesta lista.",
-  recebedor_com_participantes: "Você é o recebedor de um grupo que já tem participantes: não dá para sair dele.",
+  termo: "Para se inscrever, aceite as condições do envio.",
+  entrega: "Escolha como quer receber.",
 };
 
 export async function joinListAction(_: State, form: FormData): Promise<State> {
@@ -134,16 +133,19 @@ export async function joinListAction(_: State, form: FormData): Promise<State> {
   const listId = String(form.get("listId") ?? "").slice(0, 50);
   const cancel = form.get("cancel") === "1";
   const itemIds = cancel ? [] : form.getAll("items").map(String).filter((s) => /^[a-z0-9]{10,40}$/i.test(s)).slice(0, 300);
-  const m = String(form.get("mode") ?? "solo");
-  const mode = m === "criar" || m === "entrar" ? m : "solo";
+  const d = String(form.get("delivery") ?? "");
+  const delivery = d === "MOTO" || d === "RETIRADA" ? d : "CORREIOS";
   if (!cancel && itemIds.length === 0) return { error: "Marque pelo menos um item para enviar." };
-  if (!cancel && mode === "entrar" && !String(form.get("code") ?? "").trim()) return { error: "Digite o código de convite do grupo." };
+  if (!cancel && delivery !== "RETIRADA") {
+    const u = await db.user.findUnique({ where: { id: user.id }, select: { cep: true, street: true, number: true } });
+    if (!u?.cep || !u.street) return { error: "Para receber em casa, complete seu endereço na aba Dados." };
+  }
   try {
     const r = await clientJoinList(user.id, {
       listId,
       itemIds,
-      mode,
-      code: String(form.get("code") ?? "").slice(0, 12),
+      shared: form.get("box") !== "exclusiva",
+      delivery,
       terms: form.get("terms") === "on",
     });
     if (JOIN_ERRORS[r]) return { error: JOIN_ERRORS[r] };
@@ -153,11 +155,4 @@ export async function joinListAction(_: State, form: FormData): Promise<State> {
   revalidatePath("/japao/envios");
   revalidatePath("/japao/pedidos");
   return { ok: true };
-}
-
-export async function confirmCpfAction(form: FormData) {
-  const user = await getCurrentUser();
-  if (!user) return;
-  await clientConfirmCpf(user.id, String(form.get("id") ?? "").slice(0, 50));
-  revalidatePath("/japao", "layout");
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { asAdmin } from "./db";
 import { usersById } from "./admin-data";
-import { JP_CONDITION_LABEL, JP_ITEM_LABEL } from "./format";
+import { JP_CONDITION_LABEL, JP_ITEM_LABEL, JP_PACKAGE_LABEL } from "./format";
 import { jpRealCost, jpSaving } from "./pricing";
 import { monthKey } from "./report";
 import type { Sheet } from "./xlsx";
@@ -55,16 +55,21 @@ export async function jpAdminReport(from: Date | null, to: Date | null) {
       i.packageId ? pkg.get(i.packageId)?.code ?? "" : "", i.packageId ? pkg.get(i.packageId)?.tracking ?? "" : "",
     ]),
   };
-  // frete é repassado ao cliente (não é faturamento de item); controle por pacote
+  // frete, imposto e frete nacional são repassados ao cliente (não são faturamento de item); controle por caixa
   const pkAll = await asAdmin((tx) => tx.jpPackage.findMany({ where: { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }, orderBy: { createdAt: "asc" } }));
   const ch = await asAdmin((tx) => tx.jpShipCharge.findMany({ where: { packageId: { in: pkAll.map((p) => p.id) } } }));
-  const rcv = await usersById(pkAll.map((p) => p.receiverId));
+  const sum = (l: typeof ch, f: (x: (typeof ch)[number]) => number) => l.reduce((a, x) => a + f(x), 0);
   const freightSheet: Sheet = {
-    name: "Fretes",
-    header: ["Pacote", "Data", "Envio", "Recebedor", "Clientes", "Frete real", "Frete recebido", "Status", "Rastreio", "CPF confirmado"],
+    name: "Envios",
+    header: ["Caixa", "Data", "Tipo", "Clientes", "Frete internacional", "Imposto", "Frete nacional", "Total cobrado", "Recebido", "Entregues", "Status", "Rastreio internacional"],
     rows: pkAll.map((p) => {
       const c = ch.filter((x) => x.packageId === p.id);
-      return [`#${p.code}`, { date: p.createdAt }, p.groupId ? "Em grupo" : "Individual", rcv.get(p.receiverId)?.name ?? "", c.length, { money: p.shipTotalCents }, { money: c.filter((x) => x.paidAt).reduce((a, x) => a + x.amountCents, 0) }, p.status, p.tracking, p.cpfConfirmedAt ? "Sim" : p.tracking ? "Não" : ""];
+      return [
+        `#${p.code}`, { date: p.createdAt }, p.shared ? "Compartilhada" : "Exclusiva", c.length,
+        { money: p.shipTotalCents }, { money: p.taxTotalCents }, { money: sum(c, (x) => x.nationalCents) }, { money: sum(c, (x) => x.amountCents) },
+        { money: sum(c.filter((x) => x.paidAt), (x) => x.amountCents) }, `${c.filter((x) => x.deliveryStatus === "ENTREGUE").length}/${c.length}`,
+        JP_PACKAGE_LABEL[p.status] ?? p.status, p.tracking,
+      ];
     }),
   };
   const months = [...byMonth.values()].sort((a, b) => a.key.localeCompare(b.key));

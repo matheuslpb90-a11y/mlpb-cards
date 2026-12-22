@@ -1,12 +1,22 @@
-import { JP_CONDITION_LABEL, JP_ITEM_LABEL, JP_PACKAGE_LABEL } from "./format";
+import { JP_CONDITION_LABEL, JP_DELIVERY_LABEL, JP_DELIVERY_STATUS_LABEL, JP_ITEM_LABEL, jpDeliverySentLabel } from "./format";
 import type { Cell, Sheet } from "./xlsx";
 
-type Pkg = { id: string; code: string; isGroup: boolean; tracking: string; sentAt: Date | null; status: string };
-type Charge = { packageId: string; amountCents: number; paidAt: Date | null };
+type Pkg = { id: string; code: string; shared: boolean; sentAt: Date | null; status: string };
+type Charge = {
+  packageId: string;
+  freightCents: number;
+  taxCents: number;
+  nationalCents: number;
+  amountCents: number;
+  paidAt: Date | null;
+  delivery: string;
+  deliveryStatus: string;
+  tracking: string;
+  sentAt: Date | null;
+};
 
 /**
- * Relatório do CLIENTE: data, item, condição, quantidade, valor pago, economia, status, rastreio, pacote e tipo de envio.
- * O imposto não aparece: é pago pelo cliente direto aos Correios.
+ * Relatório do CLIENTE: data, item, condição, quantidade, valor pago, economia, status, rastreio, caixa e tipo de caixa.
  */
 export function clientSheet(
   items: { createdAt: Date; name: string; condition: string; quantity: number; priceCents: number; savingsCents: number; savingsPct: number; paidAt: Date | null; status: string; tracking: string; packageId: string | null }[],
@@ -15,7 +25,7 @@ export function clientSheet(
   const pk = new Map(pkgs.map((p) => [p.id, p]));
   return {
     name: "Meus itens",
-    header: ["Data", "Item", "Condição", "Quantidade", "Valor pago", "Economia", "Economia (%)", "Pagamento", "Status", "Pacote", "Envio", "Rastreio"],
+    header: ["Data", "Item", "Condição", "Quantidade", "Valor pago", "Economia", "Economia (%)", "Pagamento", "Status", "Caixa", "Tipo de caixa", "Rastreio"],
     rows: items.map((i) => {
       const p = i.packageId ? pk.get(i.packageId) : undefined;
       return [
@@ -29,22 +39,36 @@ export function clientSheet(
         i.paidAt ? "Pago" : "Pendente",
         JP_ITEM_LABEL[i.status] ?? i.status,
         p ? `#${p.code}` : "",
-        p ? (p.isGroup ? "Em grupo" : "Individual") : "",
+        p ? (p.shared ? "Compartilhada" : "Só minha") : "",
         i.tracking,
       ];
     }),
   };
 }
 
-/** Frete pago por pacote (a parte do cliente). */
+/** Envio por caixa (a parte do cliente): frete internacional, imposto, frete nacional e total. */
 export function clientFreightSheet(pkgs: Pkg[], charges: Charge[]): Sheet {
   return {
-    name: "Fretes",
-    header: ["Pacote", "Envio", "Data do envio", "Rastreio", "Frete (sua parte)", "Pagamento do frete", "Status"],
+    name: "Envios",
+    header: ["Caixa", "Tipo de caixa", "Saiu do Japão", "Frete internacional", "Imposto", "Frete nacional/entrega", "Total", "Pagamento", "Entrega", "Situação", "Rastreio"],
     rows: pkgs.flatMap((p) => {
       const c = charges.find((x) => x.packageId === p.id);
       if (!c) return [];
-      return [[`#${p.code}`, p.isGroup ? "Em grupo" : "Individual", p.sentAt ? { date: p.sentAt } : "", p.tracking, { money: c.amountCents }, c.paidAt ? "Pago" : "Pendente", JP_PACKAGE_LABEL[p.status] ?? p.status] as Cell[]];
+      return [
+        [
+          `#${p.code}`,
+          p.shared ? "Compartilhada" : "Só minha",
+          p.sentAt ? { date: p.sentAt } : "",
+          { money: c.freightCents },
+          { money: c.taxCents },
+          { money: c.nationalCents },
+          { money: c.amountCents },
+          c.paidAt ? "Pago" : "Pendente",
+          JP_DELIVERY_LABEL[c.delivery] ?? c.delivery,
+          c.deliveryStatus === "ENVIADO" ? jpDeliverySentLabel(c.delivery) : JP_DELIVERY_STATUS_LABEL[c.deliveryStatus] ?? c.deliveryStatus,
+          c.tracking,
+        ] as Cell[],
+      ];
     }),
   };
 }

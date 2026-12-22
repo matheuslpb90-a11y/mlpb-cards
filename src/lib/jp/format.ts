@@ -31,27 +31,46 @@ export function parseDecimal(s: string): number | null {
 export const JP_CONDITIONS = ["NM", "SP", "MP", "HP", "LACRADO"] as const;
 export const JP_CONDITION_LABEL: Record<string, string> = { NM: "NM", SP: "SP", MP: "MP", HP: "HP", LACRADO: "Lacrado" };
 
-export const JP_ITEM_STATUS = ["COMPRADO", "A_CAMINHO", "ARMAZEM", "NA_LISTA", "ENVIADO", "NO_BRASIL", "ENTREGUE"] as const;
+export const JP_ITEM_STATUS = ["COMPRADO", "A_CAMINHO", "ARMAZEM", "NA_LISTA", "ENVIADO", "NO_BRASIL", "SAIU", "ENTREGUE"] as const;
 export const JP_ITEM_LABEL: Record<string, string> = {
   COMPRADO: "Comprado",
   A_CAMINHO: "A caminho do fornecedor",
   ARMAZEM: "Chegou no fornecedor",
   NA_LISTA: "Na lista de envio",
-  ENVIADO: "Enviado",
-  NO_BRASIL: "No Brasil (aguardando imposto)",
+  ENVIADO: "A caminho do Brasil",
+  NO_BRASIL: "Chegou na MLPB",
+  SAIU: "Enviado para você",
   ENTREGUE: "Entregue",
 };
-/** Status que o admin muda à mão (os demais vêm da lista de envio e do pacote). */
+/** Status que o admin muda à mão (os demais vêm da lista de envio, da caixa e da entrega). */
 export const JP_ITEM_MANUAL = ["COMPRADO", "A_CAMINHO", "ARMAZEM"] as const;
 
-export const JP_PACKAGE_STATUS = ["ABERTO", "COBRANDO", "ENVIADO", "NO_BRASIL", "ENTREGUE"] as const;
+/** Caixa internacional (Japão → MLPB). */
+export const JP_PACKAGE_STATUS = ["ABERTO", "ENVIADO", "NO_BRASIL", "COBRANDO", "ENTREGUE"] as const;
 export const JP_PACKAGE_LABEL: Record<string, string> = {
-  ABERTO: "Aguardando pesagem",
-  COBRANDO: "Aguardando pagamento do frete",
-  ENVIADO: "Enviado",
-  NO_BRASIL: "No Brasil (aguardando imposto)",
+  ABERTO: "Montando a caixa",
+  ENVIADO: "A caminho do Brasil",
+  NO_BRASIL: "Chegou na MLPB",
+  COBRANDO: "Cobrança e entrega",
   ENTREGUE: "Entregue",
 };
+
+/** Como o cliente recebe depois que a caixa chega na MLPB. */
+export const JP_DELIVERY = ["CORREIOS", "MOTO", "RETIRADA"] as const;
+export const JP_DELIVERY_LABEL: Record<string, string> = {
+  CORREIOS: "Correios",
+  MOTO: "Entrega por moto (Uber)",
+  RETIRADA: "Retirada em mãos",
+};
+/** Situação da entrega de cada cliente. */
+export const JP_DELIVERY_STATUS_LABEL: Record<string, string> = {
+  PENDENTE: "Aguardando envio",
+  ENVIADO: "Enviado",
+  ENTREGUE: "Entregue",
+};
+export function jpDeliverySentLabel(delivery: string): string {
+  return delivery === "RETIRADA" ? "Pronto para retirada" : delivery === "MOTO" ? "Saiu para entrega" : "Enviado pelos Correios";
+}
 
 export const JP_REQUEST_LABEL: Record<string, string> = { AGUARDANDO: "Aguardando cotação", COTADO: "Cotado", ACEITO: "Aceito", RECUSADO: "Recusado" };
 
@@ -64,13 +83,6 @@ export function jpBalance(items: { priceCents: number; paidAt: Date | string | n
     else pending += i.priceCents;
   }
   return { paid, pending };
-}
-
-export const MINHAS_IMPORTACOES_URL = "https://www.correios.com.br/receber/encomenda/minhas-importacoes";
-
-export function formatCpf(cpf: string): string {
-  const d = cpf.replace(/\D/g, "");
-  return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : cpf;
 }
 
 export function correiosLink(code: string): string {

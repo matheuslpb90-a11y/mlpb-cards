@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const freight = clientFreightSheet(inPeriod, ship.charges);
   const name = `mlpb-japao-${new Date().toISOString().slice(0, 10)}`;
   if (url.searchParams.get("formato") === "csv" || url.searchParams.get("tabela") === "fretes")
-    return new Response(buildCsv(url.searchParams.get("tabela") === "fretes" ? freight : sheet), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}${url.searchParams.get("tabela") === "fretes" ? "-fretes" : ""}.csv"`, "Cache-Control": "no-store" } });
+    return new Response(buildCsv(url.searchParams.get("tabela") === "fretes" ? freight : sheet), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}${url.searchParams.get("tabela") === "fretes" ? "-envios" : ""}.csv"`, "Cache-Control": "no-store" } });
   return new Response(Buffer.from(buildXlsx([sheet, freight])), {
     headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${name}.xlsx"`, "Cache-Control": "no-store" },
   });

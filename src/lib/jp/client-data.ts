@@ -44,22 +44,35 @@ export type ClientItem = {
 export type ClientPackage = {
   id: string;
   code: string;
-  tracking: string;
   status: string;
+  shared: boolean;
+  tracking: string; // rastreio internacional
   sentAt: Date | null;
+  arrivedAt: Date | null;
   deliveredAt: Date | null;
   createdAt: Date;
-  isGroup: boolean;
-  groupId: string | null;
-  isReceiver: boolean;
-  receiverName: string;
-  recipientCpf: string;
-  cpfConfirmedAt: Date | null;
 };
-export type ClientList = { id: string; closesAt: Date; joined: boolean; groupId: string | null; groupCode: string | null; isReceiver: boolean; receiverName: string };
+export type ClientList = { id: string; closesAt: Date; joined: boolean; shared: boolean; delivery: string };
 export type ClientListItem = { listId: string; itemId: string; selected: boolean };
-export type ClientGroupMember = { groupId: string; listId: string; isMe: boolean; isReceiver: boolean; firstName: string; itemCount: number };
-export type ClientCharge = { id: string; packageId: string; weightG: number; amountCents: number; paidAt: Date | null };
+export type ClientCharge = {
+  id: string;
+  packageId: string;
+  weightG: number;
+  freightCents: number;
+  taxCents: number;
+  nationalCents: number;
+  amountCents: number;
+  paidAt: Date | null;
+  delivery: string;
+  deliveryStatus: string;
+  tracking: string; // rastreio nacional
+  sentAt: Date | null;
+  deliveredAt: Date | null;
+};
+
+const PKG_COLS = Prisma.sql`"id", "code", "status", "shared", "tracking", "sentAt", "arrivedAt", "deliveredAt", "createdAt"`;
+const CHARGE_COLS = Prisma.sql`"id", "packageId", "weightG", "freightCents", "taxCents", "nationalCents", "amountCents", "paidAt",
+  "delivery", "deliveryStatus", "tracking", "sentAt", "deliveredAt"`;
 
 export function clientRequests(userId: string) {
   return asCustomer(userId, (tx) => tx.$queryRaw<ClientRequest[]>`
@@ -79,48 +92,35 @@ export function clientItems(userId: string, period: { from?: Date | null; to?: D
 }
 
 export function clientPackages(userId: string) {
-  return asCustomer(userId, (tx) => tx.$queryRaw<ClientPackage[]>`
-    SELECT "id", "code", "tracking", "status", "sentAt", "deliveredAt", "createdAt", "isGroup", "groupId", "isReceiver",
-           "receiverName", "recipientCpf", "cpfConfirmedAt"
-    FROM jp_client_package ORDER BY "createdAt" DESC`);
+  return asCustomer(userId, (tx) => tx.$queryRaw<ClientPackage[]>`SELECT ${PKG_COLS} FROM jp_client_package ORDER BY "createdAt" DESC`);
 }
 
-/** Tudo do envio de uma vez (lista aberta, itens congelados, grupo, cobranças de frete, pacotes). */
+/** Tudo do envio de uma vez (lista aberta, itens congelados, cobranças/entregas, caixas). */
 export function clientShipping(userId: string) {
   return asCustomer(userId, async (tx) => ({
     lists: await tx.$queryRaw<ClientList[]>`
-      SELECT "id", "closesAt", "joined", "groupId", "groupCode", "isReceiver", "receiverName" FROM jp_client_list WHERE "closesAt" > now() ORDER BY "closesAt"`,
+      SELECT "id", "closesAt", "joined", "shared", "delivery" FROM jp_client_list WHERE "closesAt" > now() ORDER BY "closesAt"`,
     listItems: await tx.$queryRaw<ClientListItem[]>`SELECT "listId", "itemId", "selected" FROM jp_client_list_item`,
-    members: await tx.$queryRaw<ClientGroupMember[]>`
-      SELECT "groupId", "listId", "isMe", "isReceiver", "firstName", "itemCount" FROM jp_client_group_member ORDER BY "isReceiver" DESC, "firstName"`,
-    charges: await tx.$queryRaw<ClientCharge[]>`SELECT "id", "packageId", "weightG", "amountCents", "paidAt" FROM jp_client_charge`,
-    packages: await tx.$queryRaw<ClientPackage[]>`
-      SELECT "id", "code", "tracking", "status", "sentAt", "deliveredAt", "createdAt", "isGroup", "groupId", "isReceiver",
-             "receiverName", "recipientCpf", "cpfConfirmedAt"
-      FROM jp_client_package ORDER BY "createdAt" DESC`,
+    charges: await tx.$queryRaw<ClientCharge[]>`SELECT ${CHARGE_COLS} FROM jp_client_charge ORDER BY "createdAt" DESC`,
+    packages: await tx.$queryRaw<ClientPackage[]>`SELECT ${PKG_COLS} FROM jp_client_package ORDER BY "createdAt" DESC`,
   }));
 }
 
-/** Alertas do topo: CPF pendente no Minhas Importações e lista de envio aberta. */
+/** Avisos do topo: cobrança de envio pendente e lista de envio aberta. */
 export function clientAlerts(userId: string) {
   return asCustomer(userId, async (tx) => ({
-    cpf: await tx.$queryRaw<{ id: string; code: string; tracking: string; recipientCpf: string }[]>`
-      SELECT "id", "code", "tracking", "recipientCpf" FROM jp_client_package
-      WHERE "isReceiver" AND "tracking" <> '' AND "cpfConfirmedAt" IS NULL AND "status" IN ('ENVIADO', 'NO_BRASIL')`,
+    charges: await tx.$queryRaw<{ id: string; amountCents: number; code: string }[]>`
+      SELECT c."id", c."amountCents", p."code" FROM jp_client_charge c JOIN jp_client_package p ON p."id" = c."packageId"
+      WHERE c."paidAt" IS NULL AND c."amountCents" > 0`,
     list: await tx.$queryRaw<{ id: string; closesAt: Date; joined: boolean }[]>`
       SELECT "id", "closesAt", "joined" FROM jp_client_list WHERE "closesAt" > now() ORDER BY "closesAt" LIMIT 1`,
   }));
 }
 
-export async function clientJoinList(userId: string, d: { listId: string; itemIds: string[]; mode: "solo" | "criar" | "entrar"; code: string; terms: boolean }) {
+export async function clientJoinList(userId: string, d: { listId: string; itemIds: string[]; shared: boolean; delivery: string; terms: boolean }) {
   const [r] = await asCustomer(userId, (tx) => tx.$queryRaw<{ r: string }[]>`
-    SELECT jp_client_join_list(${d.listId}, ${d.itemIds}::text[], ${d.mode}, ${d.code}, ${d.terms}) AS r`);
+    SELECT jp_client_join_list(${d.listId}, ${d.itemIds}::text[], ${d.shared}, ${d.delivery}, ${d.terms}) AS r`);
   return r?.r ?? "";
-}
-
-export async function clientConfirmCpf(userId: string, packageId: string) {
-  const [r] = await asCustomer(userId, (tx) => tx.$queryRaw<{ r: boolean }[]>`SELECT jp_client_confirm_cpf(${packageId}) AS r`);
-  return !!r?.r;
 }
 
 export async function clientCreateRequest(userId: string, d: { description: string; link: string; photos: string[]; note: string }) {

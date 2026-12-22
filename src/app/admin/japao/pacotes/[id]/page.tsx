@@ -2,12 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asAdmin, getJpConfig } from "@/lib/jp/db";
 import { usersById } from "@/lib/jp/admin-data";
-import { correiosLink, formatCpf, formatReais, JP_CONDITION_LABEL, JP_PACKAGE_LABEL, MINHAS_IMPORTACOES_URL } from "@/lib/jp/format";
+import { correiosLink, formatReais, JP_CONDITION_LABEL, JP_DELIVERY_LABEL, JP_DELIVERY_STATUS_LABEL, JP_PACKAGE_LABEL, jpDeliverySentLabel } from "@/lib/jp/format";
 import { jpShipEstimate } from "@/lib/jp/pricing";
 import { whatsappLinkTo } from "@/lib/whatsapp";
-import { Badge, JpPhoto, PKG_TONE, Timeline } from "@/components/jp/JpBits";
-import { DispatchForm, FreightForm } from "../../forms";
-import { adminCpfConfirmAction, chargePaidAction, deletePackageAction, markReminderAction, packageStatusAction, removeFromPackageAction } from "../../actions";
+import { Badge, DELIVERY_TONE, JpPhoto, PKG_TONE, Timeline } from "@/components/jp/JpBits";
+import { CostsForm, DeliverForm, ShipJapanForm } from "../../forms";
+import { arrivedAction, chargePaidAction, deletePackageAction, packageBackAction, removeFromPackageAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,142 +24,132 @@ export default async function JpPacote({ params }: { params: Promise<{ id: strin
       p,
       items: await tx.jpItem.findMany({ where: { packageId: id }, orderBy: [{ userId: "asc" }, { createdAt: "asc" }] }),
       charges: await tx.jpShipCharge.findMany({ where: { packageId: id } }),
+      entries: p.listId ? await tx.jpShipEntry.findMany({ where: { listId: p.listId } }) : [],
     };
   });
   if (!data) notFound();
-  const { p, items, charges } = data;
-  const users = await usersById([p.receiverId, ...items.map((i) => i.userId)]);
-  const rcv = users.get(p.receiverId);
+  const { p, items, charges, entries } = data;
+  const users = await usersById(items.map((i) => i.userId));
   const byUser = [...new Set(items.map((i) => i.userId))];
   const totalW = items.reduce((s, i) => s + i.weightG, 0);
-  const allPaid = charges.length > 0 && charges.every((c) => c.paidAt);
-  const hoursSince = p.sentAt ? (Date.now() - p.sentAt.getTime()) / 3600_000 : 0;
-
-  const remindText = rcv
-    ? [
-        `Olá, ${rcv.name.split(" ")[0]}! Lembrete MLPB Japão 🇯🇵`,
-        "",
-        `⚠️ AÇÃO OBRIGATÓRIA: cadastre o CPF no Minhas Importações dos Correios para o pacote #${p.code}.`,
-        `Rastreio: ${p.tracking}`,
-        `CPF do destinatário: ${formatCpf(p.recipientCpf)}`,
-        "",
-        `1) Entre em ${MINHAS_IMPORTACOES_URL} com a sua conta gov.br`,
-        "2) Vá em Minhas Importações e informe o rastreio e o CPF",
-        "3) Pague o imposto quando a cobrança aparecer",
-        "",
-        "Se o CPF não for cadastrado, a mercadoria pode ser devolvida ao Japão ou perdida. A MLPB não se responsabiliza por isso.",
-        `Depois, clique em "Já cadastrei o CPF" em ${SITE}/japao/envios`,
-      ].join("\n")
-    : "";
+  const estimate = jpShipEstimate(totalW, cfg.costPerGram);
+  const canCost = (p.status === "NO_BRASIL" || p.status === "COBRANDO") && !charges.some((c) => c.paidAt || c.deliveryStatus !== "PENDENTE");
+  const customers = byUser.map((uid) => {
+    const mine = items.filter((i) => i.userId === uid);
+    const c = charges.find((x) => x.userId === uid);
+    return {
+      userId: uid,
+      name: users.get(uid)?.name ?? uid,
+      weightG: mine.reduce((s, i) => s + i.weightG, 0),
+      valueYen: mine.reduce((s, i) => s + i.yen, 0) || mine.reduce((s, i) => s + i.priceCents, 0),
+      delivery: c?.delivery ?? entries.find((e) => e.userId === uid)?.delivery ?? "CORREIOS",
+      national: c?.nationalCents ?? 0,
+    };
+  });
 
   return (
     <div className="space-y-4">
       <Link href="/admin/japao/pacotes" className="text-sm text-brand hover:underline">← Envios</Link>
       <section className="card space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Pacote #{p.code} {p.groupId ? "· 👥 envio em grupo" : "· individual"}</h2>
+          <h2 className="text-lg font-bold">Caixa #{p.code} · {p.shared ? "👥 compartilhada" : "👤 exclusiva"}</h2>
           <Badge tone={PKG_TONE[p.status]}>{JP_PACKAGE_LABEL[p.status]}</Badge>
         </div>
         <Timeline status={p.status} />
-        <div className="rounded-lg border border-slate-200 p-3 text-sm">
-          <p className="font-semibold">Recebedor (nome, endereço e CPF do pacote)</p>
-          {rcv ? (
-            <p className="text-slate-600">
-              {rcv.name} · CPF {formatCpf(rcv.cpf)} · {rcv.phone}
-              <br />
-              {rcv.street}, {rcv.number}{rcv.complement ? ` - ${rcv.complement}` : ""} · {rcv.neighborhood} · {rcv.city}/{rcv.state} · CEP {rcv.cep}
-            </p>
-          ) : <p className="text-slate-500">—</p>}
-        </div>
-        <p className="text-sm text-slate-500">{items.length} item(ns) · peso estimado {totalW.toLocaleString("pt-BR")} g · frete estimado {formatReais(jpShipEstimate(totalW, cfg.costPerGram))}</p>
+        <p className="text-sm text-slate-500">
+          {items.length} item(ns) · {byUser.length} cliente(s) · peso {totalW.toLocaleString("pt-BR")} g · frete internacional estimado {formatReais(estimate)}
+          {p.tracking && <> · rastreio internacional <a href={correiosLink(p.tracking)} target="_blank" rel="noreferrer" className="font-mono text-brand underline">{p.tracking}</a></>}
+          {p.sentAt && ` · saiu ${fmt(p.sentAt)}`}
+          {p.arrivedAt && ` · chegou ${fmt(p.arrivedAt)}`}
+        </p>
 
-        {(p.status === "ABERTO" || p.status === "COBRANDO") && (
-          <FreightForm id={p.id} current={p.shipTotalCents} estimate={jpShipEstimate(totalW, cfg.costPerGram)} />
+        {p.status === "ABERTO" && <ShipJapanForm id={p.id} />}
+        {p.status === "ENVIADO" && (
+          <form action={arrivedAction}>
+            <input type="hidden" name="id" value={p.id} />
+            <button className="btn-primary">📦 A caixa chegou na MLPB</button>
+          </form>
+        )}
+        {(p.status === "ENVIADO" || (p.status === "NO_BRASIL" && !charges.length)) && (
+          <form action={packageBackAction}>
+            <input type="hidden" name="id" value={p.id} />
+            <button className="text-xs text-slate-500 underline">voltar um passo (engano)</button>
+          </form>
         )}
 
-        {charges.length > 0 && (
-          <div className="space-y-1 text-sm">
-            <p className="font-semibold">Frete por cliente (rateio pelo peso)</p>
-            {charges.map((c) => (
-              <div key={c.id} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1">{users.get(c.userId)?.name ?? c.userId} · {c.weightG} g · <strong>{formatReais(c.amountCents)}</strong></span>
-                {c.paidAt ? <Badge tone="green">Pago</Badge> : <Badge tone="amber">Pendente</Badge>}
-                {p.status === "COBRANDO" && (
-                  <form action={chargePaidAction}>
-                    <input type="hidden" name="id" value={c.id} />
-                    <input type="hidden" name="paid" value={c.paidAt ? "0" : "1"} />
-                    <button className="btn-outline px-2 py-1 text-xs">{c.paidAt ? "Desfazer" : "Confirmar Pix"}</button>
-                  </form>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {p.status === "COBRANDO" && (allPaid ? <DispatchForm id={p.id} cpf={rcv?.cpf ?? ""} /> : <p className="text-sm text-amber-300">Despacho liberado só depois que todos pagarem o frete.</p>)}
-
-        {p.tracking && (
-          <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
-            <p>
-              Rastreio <a href={correiosLink(p.tracking)} target="_blank" rel="noreferrer" className="font-mono text-brand underline">{p.tracking}</a> · CPF {formatCpf(p.recipientCpf)} · enviado {p.sentAt && fmt(p.sentAt)}
-            </p>
-            <p>
-              Cadastro do CPF no Minhas Importações:{" "}
-              {p.cpfConfirmedAt ? <Badge tone="green">{rcv?.name.split(" ")[0]} confirmou em {fmt(p.cpfConfirmedAt)}</Badge> : <Badge tone="red">{rcv?.name.split(" ")[0]} ainda não confirmou</Badge>}
-              <form action={adminCpfConfirmAction} className="ml-2 inline">
-                <input type="hidden" name="id" value={p.id} />
-                <input type="hidden" name="on" value={p.cpfConfirmedAt ? "0" : "1"} />
-                <button className="text-xs text-slate-500 underline">{p.cpfConfirmedAt ? "desmarcar" : "marcar como confirmado"}</button>
-              </form>
-            </p>
-            {!p.cpfConfirmedAt && rcv?.phone && (
-              <div className="flex flex-wrap items-center gap-2">
-                {(["24", "72"] as const).map((h) => {
-                  const done = h === "24" ? p.remind24At : p.remind72At;
-                  const due = hoursSince >= Number(h);
-                  return (
-                    <span key={h} className="flex items-center gap-1">
-                      <a href={whatsappLinkTo(rcv.phone, remindText)} target="_blank" rel="noreferrer" className={`btn-whats px-2 py-1 text-xs ${due && !done ? "" : "opacity-60"}`}>
-                        Lembrete {h}h {done ? "✓" : due ? "(agora)" : `(em ${Math.ceil(Number(h) - hoursSince)}h)`}
-                      </a>
-                      {!done && (
-                        <form action={markReminderAction}>
-                          <input type="hidden" name="id" value={p.id} />
-                          <input type="hidden" name="which" value={h} />
-                          <button className="text-xs text-slate-500 underline">marcar enviado</button>
-                        </form>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {(["ENVIADO", "NO_BRASIL", "ENTREGUE"] as const).filter((s) => s !== p.status).map((s) => (
-                <form key={s} action={packageStatusAction}>
-                  <input type="hidden" name="id" value={p.id} />
-                  <input type="hidden" name="status" value={s} />
-                  <button className="btn-outline px-2 py-1 text-xs">→ {JP_PACKAGE_LABEL[s]}</button>
-                </form>
-              ))}
-            </div>
+        {canCost && (
+          <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+            <p className="font-semibold">Custos reais e cobrança de cada cliente</p>
+            <CostsForm id={p.id} freight={p.shipTotalCents} tax={p.taxTotalCents} estimate={estimate} customers={customers} />
           </div>
         )}
       </section>
 
       <section className="space-y-3">
-        <h3 className="font-semibold">Itens por participante</h3>
+        <h3 className="font-semibold">Clientes desta caixa</h3>
         {byUser.map((uid) => {
           const u = users.get(uid);
           const mine = items.filter((i) => i.userId === uid);
-          const ch = charges.find((c) => c.userId === uid);
-          const status = `Pacote #${p.code}: ${JP_PACKAGE_LABEL[p.status]}.${ch ? ` Seu frete: ${formatReais(ch.amountCents)}${ch.paidAt ? " (pago)" : " — pague pelo Pix em " + SITE + "/japao/envios"}.` : ""}${p.tracking ? ` Rastreio: ${p.tracking}` : ""}`;
+          const c = charges.find((x) => x.userId === uid);
+          const first = u?.name.split(" ")[0] ?? "";
+          const chargeMsg = c
+            ? [
+                `Olá, ${first}! Seus itens do MLPB Japão 🇯🇵 chegaram na MLPB (caixa #${p.code}).`,
+                "",
+                `Frete internacional (sua parte): ${formatReais(c.freightCents)}`,
+                `Imposto de importação (sua parte): ${formatReais(c.taxCents)}`,
+                `${c.delivery === "RETIRADA" ? "Retirada em mãos" : c.delivery === "MOTO" ? "Entrega por moto" : "Frete nacional (Correios)"}: ${formatReais(c.nationalCents)}`,
+                `*Total: ${formatReais(c.amountCents)}*`,
+                "",
+                cfg.pixKey ? `Pix: ${cfg.pixKey}` : "",
+                `Detalhes em ${SITE}/japao/envios. Mande o comprovante por aqui que a gente já envia pra você!`,
+              ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n")
+            : "";
+          const sentMsg = c
+            ? c.delivery === "CORREIOS"
+              ? `Olá, ${first}! Seus itens do MLPB Japão foram enviados pelos Correios. Rastreio: ${c.tracking} — ${correiosLink(c.tracking)}`
+              : c.delivery === "MOTO"
+                ? `Olá, ${first}! Seus itens do MLPB Japão saíram para entrega por moto. Em breve chegam aí!`
+                : `Olá, ${first}! Seus itens do MLPB Japão estão prontos para retirada. Vamos combinar o melhor horário?`
+            : "";
           return (
             <div key={uid} className="card space-y-2 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold">{u?.name ?? uid} {uid === p.receiverId && <Badge tone="orange">recebedor</Badge>} <span className="text-xs font-normal text-slate-500">{mine.reduce((s, i) => s + i.weightG, 0)} g</span></p>
-                {u?.phone && <a href={whatsappLinkTo(u.phone, `Olá, ${u.name.split(" ")[0]}! ${status}`)} target="_blank" rel="noreferrer" className="btn-whats px-2 py-1 text-xs">WhatsApp: avisar status</a>}
+                <p className="font-semibold">
+                  {u?.name ?? uid} <span className="text-xs font-normal text-slate-500">{mine.reduce((s, i) => s + i.weightG, 0)} g · {JP_DELIVERY_LABEL[c?.delivery ?? customers.find((x) => x.userId === uid)?.delivery ?? ""] ?? ""}</span>
+                </p>
+                {c && <Badge tone={DELIVERY_TONE[c.deliveryStatus]}>{c.deliveryStatus === "ENVIADO" ? jpDeliverySentLabel(c.delivery) : JP_DELIVERY_STATUS_LABEL[c.deliveryStatus]}</Badge>}
               </div>
+              {u && (
+                <p className="text-xs text-slate-500">
+                  {u.phone} · {u.street}, {u.number}{u.complement ? ` - ${u.complement}` : ""} · {u.neighborhood} · {u.city}/{u.state} · CEP {u.cep}
+                </p>
+              )}
+              {c && (
+                <div className="space-y-2 rounded-lg border border-slate-200 p-2 text-sm">
+                  <p>
+                    Frete {formatReais(c.freightCents)} + imposto {formatReais(c.taxCents)} + nacional {formatReais(c.nationalCents)} = <strong>{formatReais(c.amountCents)}</strong>{" "}
+                    {c.paidAt ? <Badge tone="green">Pago</Badge> : <Badge tone="amber">Pendente</Badge>}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {c.deliveryStatus === "PENDENTE" && (
+                      <form action={chargePaidAction}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <input type="hidden" name="paid" value={c.paidAt ? "0" : "1"} />
+                        <button className="btn-outline px-2 py-1 text-xs">{c.paidAt ? "Desfazer pagamento" : "Confirmar Pix"}</button>
+                      </form>
+                    )}
+                    {!c.paidAt && u?.phone && <a href={whatsappLinkTo(u.phone, chargeMsg)} target="_blank" rel="noreferrer" className="btn-whats px-2 py-1 text-xs">WhatsApp: enviar cobrança</a>}
+                    {c.paidAt && c.deliveryStatus === "PENDENTE" && (
+                      <DeliverForm id={c.id} step="enviar" delivery={c.delivery} label={c.delivery === "CORREIOS" ? "Enviado pelos Correios" : c.delivery === "MOTO" ? "Saiu para entrega (moto)" : "Pronto para retirada"} />
+                    )}
+                    {c.deliveryStatus === "ENVIADO" && <DeliverForm id={c.id} step="entregue" delivery={c.delivery} label="✓ Entregue" />}
+                    {c.deliveryStatus !== "PENDENTE" && <DeliverForm id={c.id} step="voltar" delivery={c.delivery} label="voltar um passo" />}
+                    {c.deliveryStatus === "ENVIADO" && u?.phone && <a href={whatsappLinkTo(u.phone, sentMsg)} target="_blank" rel="noreferrer" className="btn-whats px-2 py-1 text-xs">WhatsApp: avisar envio</a>}
+                  </div>
+                  {c.tracking && <p className="text-xs">Rastreio: <a href={correiosLink(c.tracking)} target="_blank" rel="noreferrer" className="font-mono text-brand underline">{c.tracking}</a></p>}
+                </div>
+              )}
               {mine.map((i) => (
                 <div key={i.id} className="flex items-center gap-2 text-sm">
                   <JpPhoto src={i.photo} className="h-8 w-8" />
@@ -173,8 +163,8 @@ export default async function JpPacote({ params }: { params: Promise<{ id: strin
           );
         })}
       </section>
-      {(p.status === "ABERTO" || p.status === "COBRANDO") && !charges.some((c) => c.paidAt) && (
-        <form action={deletePackageAction}><input type="hidden" name="id" value={id} /><button className="text-sm text-red-300 hover:underline">Desfazer pacote (itens voltam a ficar guardados)</button></form>
+      {p.status === "ABERTO" && (
+        <form action={deletePackageAction}><input type="hidden" name="id" value={id} /><button className="text-sm text-red-300 hover:underline">Desfazer caixa (itens voltam a ficar guardados)</button></form>
       )}
     </div>
   );

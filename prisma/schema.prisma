@@ -821,7 +821,8 @@ model JpItem {
   weightG       Int       @default(0)
   priceCents    Int       @default(0) // valor pago pelo cliente (só o item; frete é cobrado no envio)
   paidAt        DateTime? // pagamento confirmado pelo admin (Pix registrado manualmente)
-  // COMPRADO | A_CAMINHO | ARMAZEM (chegou no fornecedor) | NA_LISTA | ENVIADO | NO_BRASIL | ENTREGUE
+  // COMPRADO | A_CAMINHO | ARMAZEM (chegou no fornecedor) | NA_LISTA | ENVIADO (a caminho do Brasil)
+  // | NO_BRASIL (chegou na MLPB) | SAIU (enviado/liberado para o cliente) | ENTREGUE
   status        String    @default("COMPRADO")
   packageId     String?
   // só admin
@@ -878,8 +879,10 @@ model JpShipEntry {
   id          String    @id @default(cuid())
   listId      String
   userId      String
-  groupId     String?
-  termsAt     DateTime? // termo de responsabilidade do envio em grupo
+  groupId     String? // legado (envio em grupo por código; não é mais usado)
+  shared      Boolean   @default(true) // true = caixa compartilhada; false = caixa só do cliente
+  delivery    String    @default("CORREIOS") // CORREIOS | MOTO | RETIRADA
+  termsAt     DateTime? // aceitou o termo do envio
   confirmedAt DateTime  @default(now())
 
   @@unique([listId, userId])
@@ -897,20 +900,24 @@ model JpShipGroup {
   @@index([listId])
 }
 
+/// Caixa internacional: vem do Japão para a MLPB, que entrega a cada cliente.
 model JpPackage {
   id             String    @id @default(cuid())
   code           String
   listId         String?
-  groupId        String?
-  receiverId     String    @default("")
-  // ABERTO (aguardando pesagem) | COBRANDO (frete cobrado) | ENVIADO | NO_BRASIL | ENTREGUE
+  shared         Boolean   @default(true) // caixa compartilhada (vários clientes) ou exclusiva
+  groupId        String? // legado
+  receiverId     String    @default("") // legado
+  // ABERTO (montando) | ENVIADO (a caminho do Brasil) | NO_BRASIL (chegou na MLPB) | COBRANDO (cobrança e entrega) | ENTREGUE
   status         String    @default("ABERTO")
-  shipTotalCents Int       @default(0) // frete real (cobrado dos clientes, rateado por peso)
-  tracking       String    @default("")
-  recipientCpf   String    @default("")
-  cpfConfirmedAt DateTime? // recebedor confirmou o cadastro no Minhas Importações
-  remind24At     DateTime?
-  remind72At     DateTime?
+  shipTotalCents Int       @default(0) // frete internacional real (rateado pelo peso)
+  taxTotalCents  Int       @default(0) // imposto real pago aos Correios (rateado pelo valor)
+  tracking       String    @default("") // rastreio internacional
+  arrivedAt      DateTime?
+  recipientCpf   String    @default("") // legado
+  cpfConfirmedAt DateTime? // legado
+  remind24At     DateTime? // legado
+  remind72At     DateTime? // legado
   note           String    @default("")
   sentAt         DateTime?
   deliveredAt    DateTime?
@@ -921,14 +928,24 @@ model JpPackage {
 }
 
 /// Cobrança do frete de cada cliente em um pacote (Pix registrado manualmente).
+/// Cobrança e entrega de cada cliente numa caixa: frete internacional (peso) + imposto (valor) + frete nacional.
 model JpShipCharge {
-  id          String    @id @default(cuid())
-  packageId   String
-  userId      String
-  weightG     Int       @default(0)
-  amountCents Int       @default(0)
-  paidAt      DateTime?
-  createdAt   DateTime  @default(now())
+  id            String    @id @default(cuid())
+  packageId     String
+  userId        String
+  weightG       Int       @default(0)
+  valueYen      Int       @default(0) // só admin: base do rateio do imposto (valor declarado)
+  freightCents  Int       @default(0)
+  taxCents      Int       @default(0)
+  nationalCents Int       @default(0)
+  amountCents   Int       @default(0) // total da cobrança
+  paidAt        DateTime?
+  delivery      String    @default("CORREIOS") // CORREIOS | MOTO | RETIRADA
+  deliveryStatus String   @default("PENDENTE") // PENDENTE | ENVIADO | ENTREGUE
+  tracking      String    @default("") // rastreio nacional (Correios)
+  sentAt        DateTime?
+  deliveredAt   DateTime?
+  createdAt     DateTime  @default(now())
 
   @@unique([packageId, userId])
   @@index([userId])

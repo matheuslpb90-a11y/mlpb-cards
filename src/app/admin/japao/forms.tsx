@@ -2,8 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
-import { formatPct, formatReais, formatYen, JP_CONDITION_LABEL, JP_CONDITIONS } from "@/lib/jp/format";
-import { dispatchAction, manualPurchaseAction, openListAction, quoteRequestAction, saveJpConfigAction, setFreightAction, updateItemAction } from "./actions";
+import { formatPct, formatReais, formatYen, JP_CONDITION_LABEL, JP_CONDITIONS, JP_DELIVERY, JP_DELIVERY_LABEL, parseDecimal } from "@/lib/jp/format";
+import { deliverAction, manualPurchaseAction, openListAction, quoteRequestAction, saveJpConfigAction, setCostsAction, shipJapanAction, updateItemAction } from "./actions";
 
 type State = { error?: string; ok?: boolean } | undefined;
 
@@ -16,7 +16,7 @@ function Msg({ state, ok = "Salvo!" }: { state: State; ok?: string }) {
 const reais = (c: number) => (c ? (c / 100).toFixed(2).replace(".", ",") : "");
 
 // ───────── Configurações ─────────
-export function ConfigForm({ cfg }: { cfg: { rate: number; buyerPct: number; marketPct: number; minMarginPct: number; costPerGram: number; pixKey: string } }) {
+export function ConfigForm({ cfg }: { cfg: { rate: number; buyerPct: number; marketPct: number; minMarginPct: number; costPerGram: number; pixKey: string; motoArea: string } }) {
   const [state, action, pending] = useActionState(saveJpConfigAction, undefined);
   const n = (v: number) => String(v).replace(".", ",");
   return (
@@ -26,8 +26,9 @@ export function ConfigForm({ cfg }: { cfg: { rate: number; buyerPct: number; mar
         <div><label className="label">Taxa da compradora (%)</label><input name="buyerPct" defaultValue={n(cfg.buyerPct)} className="input" inputMode="decimal" required /></div>
         <div><label className="label">Percentual MLPB sobre a menor referência (%)</label><input name="marketPct" defaultValue={n(cfg.marketPct)} className="input" inputMode="decimal" required /></div>
         <div><label className="label">Margem mínima sobre o custo (%)</label><input name="minMarginPct" defaultValue={n(cfg.minMarginPct)} className="input" inputMode="decimal" required /></div>
-        <div><label className="label">Frete estimado por grama (R$) — só estimativa do pacote</label><input name="costPerGram" defaultValue={n(cfg.costPerGram)} className="input" inputMode="decimal" required /></div>
+        <div><label className="label">Frete internacional estimado por grama (R$) — só estimativa da caixa</label><input name="costPerGram" defaultValue={n(cfg.costPerGram)} className="input" inputMode="decimal" required /></div>
         <div><label className="label">Chave Pix</label><input name="pixKey" defaultValue={cfg.pixKey} className="input" /></div>
+        <div className="sm:col-span-3"><label className="label">Onde a entrega por moto (Uber) atende — o cliente vê</label><input name="motoArea" defaultValue={cfg.motoArea} className="input" placeholder="ex.: Goiânia e Aparecida de Goiânia" /></div>
       </div>
       <Msg state={state} ok="Configurações salvas. Valem para as próximas cotações." />
       <button className="btn-primary" disabled={pending}>{pending ? "Salvando…" : "Salvar configurações"}</button>
@@ -212,28 +213,83 @@ export function OpenListForm({ suggested }: { suggested: string }) {
   );
 }
 
-// ───────── Pacote ─────────
-export function FreightForm({ id, current, estimate }: { id: string; current: number; estimate: number }) {
-  const [state, action, pending] = useActionState(setFreightAction, undefined);
+// ───────── Caixa ─────────
+export function ShipJapanForm({ id }: { id: string }) {
+  const [state, action, pending] = useActionState(shipJapanAction, undefined);
   return (
     <form action={action} className="flex flex-wrap items-end gap-2 text-sm">
       <input type="hidden" name="id" value={id} />
-      <div><label className="label">Frete real pago (R$) — depois de pesar</label><input name="freight" defaultValue={reais(current)} placeholder={reais(estimate)} className="input py-1" inputMode="decimal" required /></div>
-      <button className="btn-primary py-1.5" disabled={pending}>{pending ? "Salvando…" : current ? "Atualizar frete e cobranças" : "Gerar cobranças do frete"}</button>
-      <div className="w-full"><Msg state={state} ok="Cobranças geradas: cada cliente já vê o Pix do frete." /></div>
+      <div><label className="label">Rastreio internacional</label><input name="tracking" className="input py-1 uppercase" required /></div>
+      <button className="btn-primary py-1.5" disabled={pending}>{pending ? "Salvando…" : "Saiu do Japão (A caminho do Brasil)"}</button>
+      <div className="w-full"><Msg state={state} ok="Caixa a caminho do Brasil ✓" /></div>
     </form>
   );
 }
 
-export function DispatchForm({ id, cpf }: { id: string; cpf: string }) {
-  const [state, action, pending] = useActionState(dispatchAction, undefined);
+type CostCustomer = { userId: string; name: string; weightG: number; valueYen: number; delivery: string; national: number };
+const toCents = (v: string) => Math.round((parseDecimal(v) ?? 0) * 100);
+
+/** Frete internacional + imposto reais e o frete nacional de cada cliente; mostra o rateio antes de gerar. */
+export function CostsForm({ id, freight, tax, estimate, customers }: { id: string; freight: number; tax: number; estimate: number; customers: CostCustomer[] }) {
+  const [state, action, pending] = useActionState(setCostsAction, undefined);
+  const [f, setF] = useState(reais(freight));
+  const [t, setT] = useState(reais(tax));
+  const [nat, setNat] = useState<Record<string, string>>(() => Object.fromEntries(customers.map((c) => [c.userId, reais(c.national)])));
+  const [del, setDel] = useState<Record<string, string>>(() => Object.fromEntries(customers.map((c) => [c.userId, c.delivery])));
+  const split = (total: number, base: number[]) => {
+    const sum = base.reduce((a, b) => a + b, 0);
+    return base.map((b) => (sum > 0 ? Math.round((total * b) / sum) : Math.round(total / base.length)));
+  };
+  const fp = split(toCents(f), customers.map((c) => c.weightG));
+  const tp = split(toCents(t), customers.map((c) => c.valueYen));
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2 text-sm">
+    <form action={action} className="space-y-3 text-sm">
       <input type="hidden" name="id" value={id} />
-      <div><label className="label">Código de rastreio</label><input name="tracking" className="input py-1 uppercase" required /></div>
-      <div><label className="label">CPF do destinatário</label><input name="cpf" defaultValue={cpf} className="input py-1" inputMode="numeric" required /></div>
-      <button className="btn-primary py-1.5" disabled={pending}>{pending ? "Despachando…" : "Despachar (Enviado)"}</button>
-      <div className="w-full"><Msg state={state} ok="Despachado ✓ O recebedor já vê o alerta do CPF." /></div>
+      <div className="flex flex-wrap gap-3">
+        <div><label className="label">Frete internacional real (R$)</label><input name="freight" value={f} onChange={(e) => setF(e.target.value)} placeholder={reais(estimate)} className="input py-1" inputMode="decimal" required /></div>
+        <div><label className="label">Imposto pago aos Correios (R$)</label><input name="tax" value={t} onChange={(e) => setT(e.target.value)} className="input py-1" inputMode="decimal" /></div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="text-slate-500">
+            <tr><th className="p-1">Cliente</th><th className="p-1">Peso</th><th className="p-1">Frete intl.</th><th className="p-1">Imposto</th><th className="p-1">Entrega</th><th className="p-1">Frete nacional (R$)</th><th className="p-1">Total</th></tr>
+          </thead>
+          <tbody>
+            {customers.map((c, k) => (
+              <tr key={c.userId} className="border-t border-slate-200">
+                <td className="p-1">{c.name}</td>
+                <td className="p-1">{c.weightG} g</td>
+                <td className="p-1 tabular-nums">{formatReais(fp[k])}</td>
+                <td className="p-1 tabular-nums">{formatReais(tp[k])}</td>
+                <td className="p-1">
+                  <select name={`delivery_${c.userId}`} value={del[c.userId]} onChange={(e) => setDel({ ...del, [c.userId]: e.target.value })} className="input py-1 text-xs">
+                    {JP_DELIVERY.map((d) => <option key={d} value={d}>{JP_DELIVERY_LABEL[d]}</option>)}
+                  </select>
+                </td>
+                <td className="p-1"><input name={`national_${c.userId}`} value={nat[c.userId]} onChange={(e) => setNat({ ...nat, [c.userId]: e.target.value })} placeholder="0,00" className="input w-24 py-1 text-xs" inputMode="decimal" /></td>
+                <td className="p-1 font-semibold tabular-nums">{formatReais(fp[k] + tp[k] + toCents(nat[c.userId] ?? ""))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-slate-500">Frete internacional dividido pelo peso; imposto dividido pelo valor declarado dos itens de cada cliente. (Prévia arredondada; o valor final fecha no centavo.)</p>
+      <Msg state={state} ok="Cobranças geradas: cada cliente já vê o valor e o Pix." />
+      <button className="btn-primary" disabled={pending}>{pending ? "Salvando…" : freight || tax ? "Atualizar cobranças" : "Gerar cobranças"}</button>
+    </form>
+  );
+}
+
+/** Enviar para o cliente (Correios pede rastreio), marcar entregue ou voltar um passo. */
+export function DeliverForm({ id, step, delivery, label }: { id: string; step: "enviar" | "entregue" | "voltar"; delivery: string; label: string }) {
+  const [state, action, pending] = useActionState(deliverAction, undefined);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-1">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="step" value={step} />
+      {step === "enviar" && delivery === "CORREIOS" && <input name="tracking" placeholder="Rastreio Correios" className="input w-40 py-1 text-xs uppercase" required />}
+      <button className={`${step === "voltar" ? "text-xs text-slate-500 underline" : "btn-outline px-2 py-1 text-xs"}`} disabled={pending}>{pending ? "…" : label}</button>
+      {state?.error && <span className="text-xs text-red-300">{state.error}</span>}
     </form>
   );
 }

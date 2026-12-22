@@ -10,9 +10,10 @@ export type JpConfig = {
   minMarginPct: number; // margem mínima sobre o custo (%)
   costPerGram: number; // frete internacional estimado (R$ por grama) — só para estimar o frete do pacote; não entra no preço do item
   pixKey: string;
+  motoArea: string; // onde a entrega por moto (Uber) atende
 };
 
-export const JP_DEFAULTS: JpConfig = { rate: 0.037, buyerPct: 20, marketPct: 45, minMarginPct: 30, costPerGram: 0.14, pixKey: "" };
+export const JP_DEFAULTS: JpConfig = { rate: 0.037, buyerPct: 20, marketPct: 45, minMarginPct: 30, costPerGram: 0.14, pixKey: "", motoArea: "" };
 
 export type JpPriceInput = { yen: number; weightG: number; mypCents: number; ligaCents: number };
 export type JpPriceResult = {

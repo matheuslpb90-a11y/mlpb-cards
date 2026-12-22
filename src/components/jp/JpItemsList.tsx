@@ -13,8 +13,9 @@ const FILTERS = [
   { key: "A_CAMINHO", label: "A caminho" },
   { key: "ARMAZEM", label: "No fornecedor" },
   { key: "NA_LISTA", label: "Na lista" },
-  { key: "ENVIADO", label: "Enviado" },
-  { key: "NO_BRASIL", label: "No Brasil" },
+  { key: "ENVIADO", label: "A caminho do Brasil" },
+  { key: "NO_BRASIL", label: "Na MLPB" },
+  { key: "SAIU", label: "Enviado para você" },
   { key: "ENTREGUE", label: "Entregue" },
 ];
 

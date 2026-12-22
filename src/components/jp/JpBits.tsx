@@ -34,8 +34,9 @@ export function Badge({ tone = "gray", children }: { tone?: keyof typeof TONE; c
 }
 
 export const REQUEST_TONE: Record<string, keyof typeof TONE> = { AGUARDANDO: "amber", COTADO: "orange", ACEITO: "green", RECUSADO: "red" };
-export const ITEM_TONE: Record<string, keyof typeof TONE> = { COMPRADO: "gray", A_CAMINHO: "amber", ARMAZEM: "blue", NA_LISTA: "blue", ENVIADO: "orange", NO_BRASIL: "red", ENTREGUE: "green" };
-export const PKG_TONE: Record<string, keyof typeof TONE> = { ABERTO: "blue", COBRANDO: "amber", ENVIADO: "orange", NO_BRASIL: "red", ENTREGUE: "green" };
+export const ITEM_TONE: Record<string, keyof typeof TONE> = { COMPRADO: "gray", A_CAMINHO: "amber", ARMAZEM: "blue", NA_LISTA: "blue", ENVIADO: "orange", NO_BRASIL: "orange", SAIU: "amber", ENTREGUE: "green" };
+export const PKG_TONE: Record<string, keyof typeof TONE> = { ABERTO: "blue", ENVIADO: "orange", NO_BRASIL: "orange", COBRANDO: "amber", ENTREGUE: "green" };
+export const DELIVERY_TONE: Record<string, keyof typeof TONE> = { PENDENTE: "amber", ENVIADO: "orange", ENTREGUE: "green" };
 
 export function JpPhoto({ src, alt = "", className = "h-20 w-20" }: { src?: string; alt?: string; className?: string }) {
   return src ? (
@@ -46,21 +47,22 @@ export function JpPhoto({ src, alt = "", className = "h-20 w-20" }: { src?: stri
   );
 }
 
-/** Linha do tempo: Comprado → A caminho do fornecedor → Chegou no fornecedor → Na lista de envio → Enviado → No Brasil → Entregue. */
+/** Linha do tempo: Comprado → … → Chegou no fornecedor → Na lista → A caminho do Brasil → Chegou na MLPB → Enviado para você → Entregue. */
 export function Timeline({ status }: { status: string }) {
   const steps = [
     ["COMPRADO", "Comprado"],
     ["A_CAMINHO", "A caminho do fornecedor"],
     ["ARMAZEM", "Chegou no fornecedor"],
     ["NA_LISTA", "Na lista de envio"],
-    ["ENVIADO", "Enviado"],
-    ["NO_BRASIL", "No Brasil (imposto)"],
+    ["ENVIADO", "A caminho do Brasil"],
+    ["NO_BRASIL", "Chegou na MLPB"],
+    ["SAIU", "Enviado para você"],
     ["ENTREGUE", "Entregue"],
   ];
-  const s = status === "ABERTO" || status === "COBRANDO" ? "NA_LISTA" : status; // status do pacote
+  const s = status === "ABERTO" ? "NA_LISTA" : status === "COBRANDO" ? "NO_BRASIL" : status; // status da caixa
   const at = Math.max(0, steps.findIndex(([k]) => k === s));
   return (
-    <ol className="grid grid-cols-7 gap-0.5 text-center text-[10px] leading-tight sm:text-[11px]">
+    <ol className="grid grid-cols-8 gap-0.5 text-center text-[10px] leading-tight sm:text-[11px]">
       {steps.map(([k, label], i) => (
         <li key={k} className="flex flex-col items-center gap-1">
           <div className="flex w-full items-center">
@@ -68,9 +70,12 @@ export function Timeline({ status }: { status: string }) {
             <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${i <= at ? "bg-brand text-gray-950" : "bg-slate-200 text-slate-500"} ${i === at ? "ring-4 ring-brand/30" : ""}`}>{i < at ? "✓" : i + 1}</span>
             <span className={`h-0.5 flex-1 ${i === steps.length - 1 ? "opacity-0" : i < at ? "bg-brand" : "bg-slate-300"}`} />
           </div>
-          <span className={i <= at ? "font-semibold text-slate-900" : "text-slate-500"}>{label}</span>
+          <span className={`hidden sm:block ${i <= at ? "font-semibold text-slate-900" : "text-slate-500"}`}>{label}</span>
         </li>
       ))}
+      <li className="col-span-8 pt-1 text-center text-xs font-semibold text-slate-900 sm:hidden">
+        Etapa {at + 1} de {steps.length}: {steps[at][1]}
+      </li>
     </ol>
   );
 }

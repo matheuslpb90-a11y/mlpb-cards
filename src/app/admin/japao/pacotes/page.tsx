@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { asAdmin, getJpConfig } from "@/lib/jp/db";
 import { usersById } from "@/lib/jp/admin-data";
-import { formatReais, JP_PACKAGE_LABEL } from "@/lib/jp/format";
+import { formatReais, JP_DELIVERY_LABEL, JP_PACKAGE_LABEL } from "@/lib/jp/format";
 import { jpShipEstimate } from "@/lib/jp/pricing";
 import { Badge, PKG_TONE } from "@/components/jp/JpBits";
 import { OpenListForm } from "../forms";
@@ -21,14 +21,13 @@ export default async function JpEnvios() {
       list,
       listItems: list ? await tx.jpListItem.findMany({ where: { listId: list.id } }) : [],
       entries: list ? await tx.jpShipEntry.findMany({ where: { listId: list.id } }) : [],
-      groups: list ? await tx.jpShipGroup.findMany({ where: { listId: list.id } }) : [],
       waiting: await tx.jpItem.count({ where: { status: "ARMAZEM", packageId: null } }),
       pkgs: await tx.jpPackage.findMany({ orderBy: { createdAt: "desc" }, take: 200 }),
       sums: await tx.jpItem.groupBy({ by: ["packageId"], where: { packageId: { not: null } }, _count: true, _sum: { weightG: true } }),
     };
   });
   const allCharges = await asAdmin((tx) => tx.jpShipCharge.findMany());
-  const users = await usersById([...data.listItems.map((l) => l.userId), ...data.pkgs.map((p) => p.receiverId)]);
+  const users = await usersById([...data.listItems.map((l) => l.userId), ...allCharges.map((c) => c.userId)]);
   const { list } = data;
   const nextFriday = new Date(Date.now() + ((5 - new Date().getDay() + 7) % 7 || 7) * 86400_000);
   nextFriday.setUTCHours(21, 0, 0, 0); // 18:00 em Brasília
@@ -53,11 +52,10 @@ export default async function JpEnvios() {
               {[...new Set(data.listItems.map((l) => l.userId))].map((uid) => {
                 const mine = data.listItems.filter((l) => l.userId === uid);
                 const e = data.entries.find((x) => x.userId === uid);
-                const g = e?.groupId ? data.groups.find((x) => x.id === e.groupId) : null;
                 return (
                   <p key={uid}>
                     <strong>{users.get(uid)?.name ?? uid}</strong> — {mine.filter((m) => m.selected).length}/{mine.length} marcados ·{" "}
-                    {!e ? <span className="text-slate-500">não se inscreveu</span> : g ? <>grupo <code>{g.code}</code> (recebedor: {users.get(g.receiverId)?.name ?? "?"})</> : "individual"}
+                    {!e ? <span className="text-slate-500">não se inscreveu</span> : <>{e.shared ? "caixa compartilhada" : "caixa só dele"} · {JP_DELIVERY_LABEL[e.delivery] ?? e.delivery}</>}
                   </p>
                 );
               })}
@@ -70,15 +68,15 @@ export default async function JpEnvios() {
               </form>
               <form action={closeListAction}>
                 <input type="hidden" name="id" value={list.id} />
-                <button className="btn-primary py-1.5">Fechar lista e montar pacotes</button>
+                <button className="btn-primary py-1.5">Fechar lista e montar caixas</button>
               </form>
             </div>
           </>
         )}
       </section>
 
-      <h2 className="font-semibold">Pacotes</h2>
-      {data.pkgs.length === 0 && <p className="card p-4 text-sm text-slate-500">Nenhum pacote ainda. Eles são montados quando a lista de envio fecha.</p>}
+      <h2 className="font-semibold">Caixas (Japão → MLPB → cliente)</h2>
+      {data.pkgs.length === 0 && <p className="card p-4 text-sm text-slate-500">Nenhuma caixa ainda. Elas são montadas quando a lista de envio fecha: uma compartilhada com todos que escolheram compartilhar e uma para cada cliente que pediu caixa só dele.</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         {data.pkgs.map((p) => {
           const c = data.sums.find((x) => x.packageId === p.id);
@@ -86,12 +84,13 @@ export default async function JpEnvios() {
           const w = c?._sum.weightG ?? 0;
           return (
             <Link key={p.id} href={`/admin/japao/pacotes/${p.id}`} className="card space-y-1 p-4 hover:border-brand">
-              <div className="flex items-center justify-between gap-2"><p className="font-bold">#{p.code} {p.groupId ? "👥 grupo" : ""}</p><Badge tone={PKG_TONE[p.status]}>{JP_PACKAGE_LABEL[p.status]}</Badge></div>
-              <p className="text-sm text-slate-500">Recebedor: {users.get(p.receiverId)?.name ?? "—"} · {c?._count ?? 0} item(ns) · {w.toLocaleString("pt-BR")} g</p>
+              <div className="flex items-center justify-between gap-2"><p className="font-bold">#{p.code} {p.shared ? "👥 compartilhada" : "👤 exclusiva"}</p><Badge tone={PKG_TONE[p.status]}>{JP_PACKAGE_LABEL[p.status]}</Badge></div>
+              <p className="text-sm text-slate-500">{c?._count ?? 0} item(ns) · {w.toLocaleString("pt-BR")} g{ch.length ? ` · ${ch.map((x) => users.get(x.userId)?.name.split(" ")[0] ?? "?").join(", ")}` : ""}</p>
               <p className="text-sm text-slate-500">
-                {p.shipTotalCents ? `Frete ${formatReais(p.shipTotalCents)} · pagos ${ch.filter((x) => x.paidAt).length}/${ch.length}` : `Frete estimado ${formatReais(jpShipEstimate(w, cfg.costPerGram))}`}
+                {ch.length
+                  ? `Frete ${formatReais(p.shipTotalCents)} · imposto ${formatReais(p.taxTotalCents)} · pagos ${ch.filter((x) => x.paidAt).length}/${ch.length} · entregues ${ch.filter((x) => x.deliveryStatus === "ENTREGUE").length}/${ch.length}`
+                  : `Frete estimado ${formatReais(jpShipEstimate(w, cfg.costPerGram))}`}
                 {p.tracking && ` · ${p.tracking}`}
-                {p.tracking && (p.cpfConfirmedAt ? " · CPF ✓" : " · CPF pendente")}
               </p>
             </Link>
           );

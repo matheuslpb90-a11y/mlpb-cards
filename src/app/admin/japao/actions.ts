@@ -6,7 +6,6 @@ import { logActivity } from "@/lib/activity";
 import { parseBRLToCents } from "@/lib/money";
 import { asAdmin, getJpConfig, saveJpConfig } from "@/lib/jp/db";
 import { JP_CONDITIONS, JP_ITEM_MANUAL, parseDecimal } from "@/lib/jp/format";
-import { onlyDigits } from "@/lib/money";
 import { jpPrice, splitByWeight } from "@/lib/jp/pricing";
 import { readPriceForm } from "@/lib/jp/price-form";
 
@@ -36,7 +35,7 @@ export async function saveJpConfigAction(_: State, form: FormData): Promise<Stat
   if (!marketPct || marketPct > 300) return { error: "Percentual MLPB inválido." };
   if (minMarginPct == null || minMarginPct > 500) return { error: "Margem mínima inválida." };
   if (costPerGram == null || costPerGram > 100) return { error: "Frete estimado por grama inválido." };
-  await saveJpConfig({ rate, buyerPct, marketPct, minMarginPct, costPerGram, pixKey: str(form, "pixKey", 200) });
+  await saveJpConfig({ rate, buyerPct, marketPct, minMarginPct, costPerGram, pixKey: str(form, "pixKey", 200), motoArea: str(form, "motoArea", 120) });
   await logActivity("jp", `Configurações: câmbio ${rate}, compradora ${buyerPct}%, MLPB ${marketPct}% da referência, margem mín. ${minMarginPct}%, ${costPerGram}/g`);
   revalidateAll();
   return { ok: true };
@@ -179,7 +178,7 @@ export async function updateItemAction(_: State, form: FormData): Promise<State>
     if (!before) return "Item não encontrado.";
     const pkg = before.packageId ? await tx.jpPackage.findUnique({ where: { id: before.packageId } }) : null;
     const weightG = Math.max(0, int(form, "weightG") ?? 0);
-    if (pkg && pkg.status !== "ABERTO" && weightG !== before.weightG) return "O frete desse pacote já foi cobrado: o peso não muda mais.";
+    if (pkg && !["ABERTO", "ENVIADO", "NO_BRASIL"].includes(pkg.status) && weightG !== before.weightG) return "Os custos dessa caixa já foram lançados: o peso não muda mais.";
     await tx.jpItem.update({
       where: { id },
       data: {
@@ -244,58 +243,137 @@ export async function closeListAction(form: FormData) {
     if (!list) return 0;
     await tx.jpShipList.update({ where: { id }, data: { status: "FECHADA", closedAt: new Date() } });
     const entries = await tx.jpShipEntry.findMany({ where: { listId: id } });
-    const groups = await tx.jpShipGroup.findMany({ where: { listId: id } });
     const selected = await tx.jpListItem.findMany({ where: { listId: id, selected: true } });
-    // um pacote por grupo e um por cliente individual
-    const bundles = new Map<string, { groupId: string | null; receiverId: string; users: string[] }>();
-    for (const e of entries) {
-      const g = e.groupId ? groups.find((x) => x.id === e.groupId) : null;
-      const key = g ? `g:${g.id}` : `u:${e.userId}`;
-      const b = bundles.get(key) ?? { groupId: g?.id ?? null, receiverId: g?.receiverId ?? e.userId, users: [] };
-      b.users.push(e.userId);
-      bundles.set(key, b);
-    }
+    // uma caixa compartilhada com todos que escolheram compartilhar + uma caixa para cada "só minha"
+    const boxes: { shared: boolean; users: string[] }[] = [];
+    const sharedUsers = entries.filter((e) => e.shared).map((e) => e.userId);
+    if (sharedUsers.length) boxes.push({ shared: true, users: sharedUsers });
+    for (const e of entries.filter((x) => !x.shared)) boxes.push({ shared: false, users: [e.userId] });
     let n = 0;
     let seq = await tx.jpPackage.count();
-    for (const b of bundles.values()) {
+    for (const b of boxes) {
       const itemIds = selected.filter((li) => b.users.includes(li.userId)).map((li) => li.itemId);
       const items = await tx.jpItem.findMany({ where: { id: { in: itemIds }, status: "NA_LISTA", packageId: null }, select: { id: true } });
       if (!items.length) continue;
       seq++;
-      const pkg = await tx.jpPackage.create({ data: { code: `JP${String(seq).padStart(3, "0")}`, listId: id, groupId: b.groupId, receiverId: b.receiverId } });
+      const pkg = await tx.jpPackage.create({ data: { code: `JP${String(seq).padStart(3, "0")}`, listId: id, shared: b.shared } });
       await tx.jpItem.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: { packageId: pkg.id } });
       n++;
     }
     return n;
   });
-  await logActivity("jp", `Fechou a lista de envio: ${made} pacote(s) montado(s)`);
+  await logActivity("jp", `Fechou a lista de envio: ${made} caixa(s) montada(s)`);
   revalidateAll();
 }
 
-// ───────── Pacotes ─────────
-export async function setFreightAction(_: State, form: FormData): Promise<State> {
+// ───────── Caixas (Japão → MLPB → cliente) ─────────
+function revalidatePkg(id: string) {
+  revalidateAll();
+  revalidatePath(`/admin/japao/pacotes/${id}`);
+}
+
+/** A caixa saiu do Japão (rastreio internacional). */
+export async function shipJapanAction(_: State, form: FormData): Promise<State> {
   const id = str(form, "id", 50);
-  const total = parseBRLToCents(str(form, "freight"));
-  if (total == null || total <= 0) return { error: "Informe o frete real pago (R$)." };
+  const tracking = str(form, "tracking", 40).toUpperCase().replace(/\s/g, "");
+  if (!/^[A-Z0-9]{8,30}$/.test(tracking)) return { error: "Código de rastreio inválido." };
   const err = await asAdmin(async (tx) => {
     const p = await tx.jpPackage.findUnique({ where: { id } });
-    if (!p) return "Pacote não encontrado.";
-    if (!["ABERTO", "COBRANDO"].includes(p.status)) return "O pacote já foi despachado.";
-    if (await tx.jpShipCharge.count({ where: { packageId: id, paidAt: { not: null } } })) return "Já há frete pago neste pacote: desfaça os pagamentos antes de mudar o valor.";
-    const items = await tx.jpItem.findMany({ where: { packageId: id }, select: { userId: true, weightG: true } });
-    if (!items.length) return "Pacote sem itens.";
-    const users = [...new Set(items.map((i) => i.userId))];
-    const weights = users.map((u) => items.filter((i) => i.userId === u).reduce((s, i) => s + i.weightG, 0));
-    const parts = splitByWeight(total, weights); // rateio pelo peso dos itens de cada participante
-    await tx.jpShipCharge.deleteMany({ where: { packageId: id } });
-    await tx.jpShipCharge.createMany({ data: users.map((u, k) => ({ packageId: id, userId: u, weightG: weights[k], amountCents: parts[k] })) });
-    await tx.jpPackage.update({ where: { id }, data: { shipTotalCents: total, status: "COBRANDO" } });
+    if (!p) return "Caixa não encontrada.";
+    if (p.status !== "ABERTO") return "Essa caixa já saiu do Japão.";
+    if (!(await tx.jpItem.count({ where: { packageId: id } }))) return "Caixa sem itens.";
+    await tx.jpPackage.update({ where: { id }, data: { tracking, status: "ENVIADO", sentAt: new Date() } });
+    await tx.jpItem.updateMany({ where: { packageId: id }, data: { status: "ENVIADO" } });
     return null;
   });
   if (err) return { error: err };
-  await logActivity("jp", `Frete do pacote informado: R$ ${(total / 100).toFixed(2)}`);
-  revalidateAll();
-  revalidatePath(`/admin/japao/pacotes/${id}`);
+  await logActivity("jp", `Caixa saiu do Japão: ${tracking}`);
+  revalidatePkg(id);
+  return { ok: true };
+}
+
+/** A caixa chegou na MLPB. */
+export async function arrivedAction(form: FormData) {
+  const id = str(form, "id", 50);
+  await asAdmin(async (tx) => {
+    const p = await tx.jpPackage.findUnique({ where: { id } });
+    if (!p || p.status !== "ENVIADO") return;
+    await tx.jpPackage.update({ where: { id }, data: { status: "NO_BRASIL", arrivedAt: new Date() } });
+    await tx.jpItem.updateMany({ where: { packageId: id }, data: { status: "NO_BRASIL" } });
+  });
+  revalidatePkg(id);
+}
+
+/** Volta um passo (engano do admin): A caminho → Montando; Chegou → A caminho (sem cobranças). */
+export async function packageBackAction(form: FormData) {
+  const id = str(form, "id", 50);
+  await asAdmin(async (tx) => {
+    const p = await tx.jpPackage.findUnique({ where: { id } });
+    if (!p) return;
+    if (p.status === "ENVIADO") {
+      await tx.jpPackage.update({ where: { id }, data: { status: "ABERTO", tracking: "", sentAt: null } });
+      await tx.jpItem.updateMany({ where: { packageId: id }, data: { status: "NA_LISTA" } });
+    } else if (p.status === "NO_BRASIL" && !(await tx.jpShipCharge.count({ where: { packageId: id } }))) {
+      await tx.jpPackage.update({ where: { id }, data: { status: "ENVIADO", arrivedAt: null } });
+      await tx.jpItem.updateMany({ where: { packageId: id }, data: { status: "ENVIADO" } });
+    }
+  });
+  revalidatePkg(id);
+}
+
+/**
+ * Custos reais da caixa → uma cobrança por cliente:
+ * frete internacional rateado pelo peso + imposto rateado pelo valor declarado (ienes) + frete nacional/entrega.
+ */
+export async function setCostsAction(_: State, form: FormData): Promise<State> {
+  const id = str(form, "id", 50);
+  const freight = parseBRLToCents(str(form, "freight"));
+  const tax = str(form, "tax") ? parseBRLToCents(str(form, "tax")) : 0;
+  if (freight == null || freight < 0) return { error: "Informe o frete internacional real (R$)." };
+  if (tax == null || tax < 0) return { error: "Imposto inválido." };
+  const err = await asAdmin(async (tx) => {
+    const p = await tx.jpPackage.findUnique({ where: { id } });
+    if (!p) return "Caixa não encontrada.";
+    if (!["NO_BRASIL", "COBRANDO"].includes(p.status)) return "Lance os custos quando a caixa chegar na MLPB.";
+    if (await tx.jpShipCharge.count({ where: { packageId: id, OR: [{ paidAt: { not: null } }, { deliveryStatus: { not: "PENDENTE" } }] } }))
+      return "Já há cobrança paga nesta caixa: desfaça os pagamentos antes de mudar os valores.";
+    const items = await tx.jpItem.findMany({ where: { packageId: id }, select: { userId: true, weightG: true, yen: true, priceCents: true } });
+    if (!items.length) return "Caixa sem itens.";
+    const users = [...new Set(items.map((i) => i.userId))];
+    const mine = (u: string) => items.filter((i) => i.userId === u);
+    const weights = users.map((u) => mine(u).reduce((s, i) => s + i.weightG, 0));
+    const yens = users.map((u) => mine(u).reduce((s, i) => s + i.yen, 0));
+    const values = yens.some((y) => y > 0) ? yens : users.map((u) => mine(u).reduce((s, i) => s + i.priceCents, 0));
+    const fParts = splitByWeight(freight, weights); // frete: pelo peso
+    const tParts = splitByWeight(tax, values); // imposto: pelo valor dos itens
+    const entries = p.listId ? await tx.jpShipEntry.findMany({ where: { listId: p.listId } }) : [];
+    const rows = [];
+    for (let k = 0; k < users.length; k++) {
+      const u = users[k];
+      const nat = parseBRLToCents(str(form, `national_${u}`) || "0");
+      if (nat == null || nat < 0) return "Frete nacional inválido.";
+      const d = str(form, `delivery_${u}`, 20);
+      const delivery = ["CORREIOS", "MOTO", "RETIRADA"].includes(d) ? d : entries.find((e) => e.userId === u)?.delivery ?? "CORREIOS";
+      rows.push({
+        packageId: id,
+        userId: u,
+        weightG: weights[k],
+        valueYen: yens[k],
+        freightCents: fParts[k],
+        taxCents: tParts[k],
+        nationalCents: nat,
+        amountCents: fParts[k] + tParts[k] + nat,
+        delivery,
+      });
+    }
+    await tx.jpShipCharge.deleteMany({ where: { packageId: id } });
+    await tx.jpShipCharge.createMany({ data: rows });
+    await tx.jpPackage.update({ where: { id }, data: { shipTotalCents: freight, taxTotalCents: tax, status: "COBRANDO" } });
+    return null;
+  });
+  if (err) return { error: err };
+  await logActivity("jp", `Custos da caixa lançados: frete R$ ${(freight / 100).toFixed(2)} · imposto R$ ${(tax / 100).toFixed(2)}`);
+  revalidatePkg(id);
   return { ok: true };
 }
 
@@ -305,66 +383,49 @@ export async function chargePaidAction(form: FormData) {
   const pkgId = await asAdmin(async (tx) => {
     const c = await tx.jpShipCharge.findUnique({ where: { id } });
     if (!c) return null;
-    const p = await tx.jpPackage.findUnique({ where: { id: c.packageId } });
-    if (!p || p.status !== "COBRANDO") return c.packageId;
+    if (!paid && c.deliveryStatus !== "PENDENTE") return c.packageId; // já saiu: não desfaz o pagamento
     await tx.jpShipCharge.update({ where: { id }, data: { paidAt: paid ? new Date() : null } });
     return c.packageId;
   });
-  revalidateAll();
-  if (pkgId) revalidatePath(`/admin/japao/pacotes/${pkgId}`);
+  if (pkgId) revalidatePkg(pkgId);
 }
 
-export async function dispatchAction(_: State, form: FormData): Promise<State> {
+/** Entrega de um cliente: enviar (Correios com rastreio, moto ou liberar retirada), entregue, ou voltar um passo. */
+export async function deliverAction(_: State, form: FormData): Promise<State> {
   const id = str(form, "id", 50);
+  const step = str(form, "step", 10);
   const tracking = str(form, "tracking", 40).toUpperCase().replace(/\s/g, "");
-  const cpf = onlyDigits(str(form, "cpf", 20));
-  if (!/^[A-Z0-9]{8,30}$/.test(tracking)) return { error: "Código de rastreio inválido." };
-  if (cpf.length !== 11) return { error: "CPF do destinatário deve ter 11 números." };
-  const err = await asAdmin(async (tx) => {
-    const p = await tx.jpPackage.findUnique({ where: { id } });
-    if (!p) return "Pacote não encontrado.";
-    if (p.status !== "COBRANDO") return p.status === "ABERTO" ? "Informe o frete primeiro." : "Esse pacote já foi despachado.";
-    const charges = await tx.jpShipCharge.findMany({ where: { packageId: id } });
-    if (!charges.length || charges.some((c) => !c.paidAt)) return "O pacote só é despachado depois que todos pagarem o frete.";
-    const now = new Date();
-    await tx.jpPackage.update({ where: { id }, data: { tracking, recipientCpf: cpf, status: "ENVIADO", sentAt: now, cpfConfirmedAt: null } });
-    await tx.jpItem.updateMany({ where: { packageId: id }, data: { status: "ENVIADO" } });
-    return null;
+  const res = await asAdmin(async (tx) => {
+    const c = await tx.jpShipCharge.findUnique({ where: { id } });
+    if (!c) return { error: "Cobrança não encontrada." };
+    const items = { packageId: c.packageId, userId: c.userId };
+    if (step === "enviar") {
+      if (!c.paidAt) return { error: "Confirme o pagamento antes de enviar." };
+      if (c.delivery === "CORREIOS" && !/^[A-Z0-9]{8,30}$/.test(tracking)) return { error: "Informe o código de rastreio dos Correios." };
+      await tx.jpShipCharge.update({ where: { id }, data: { deliveryStatus: "ENVIADO", sentAt: new Date(), tracking: c.delivery === "CORREIOS" ? tracking : "" } });
+      await tx.jpItem.updateMany({ where: items, data: { status: "SAIU" } });
+    } else if (step === "entregue") {
+      if (c.deliveryStatus !== "ENVIADO") return { error: "Marque o envio primeiro." };
+      await tx.jpShipCharge.update({ where: { id }, data: { deliveryStatus: "ENTREGUE", deliveredAt: new Date() } });
+      await tx.jpItem.updateMany({ where: items, data: { status: "ENTREGUE" } });
+    } else if (step === "voltar") {
+      if (c.deliveryStatus === "ENTREGUE") {
+        await tx.jpShipCharge.update({ where: { id }, data: { deliveryStatus: "ENVIADO", deliveredAt: null } });
+        await tx.jpItem.updateMany({ where: items, data: { status: "SAIU" } });
+      } else if (c.deliveryStatus === "ENVIADO") {
+        await tx.jpShipCharge.update({ where: { id }, data: { deliveryStatus: "PENDENTE", sentAt: null, tracking: "" } });
+        await tx.jpItem.updateMany({ where: items, data: { status: "NO_BRASIL" } });
+      }
+    } else return { error: "Ação inválida." };
+    // caixa entregue quando todos receberam
+    const all = await tx.jpShipCharge.findMany({ where: { packageId: c.packageId }, select: { deliveryStatus: true } });
+    const done = all.length > 0 && all.every((x) => x.deliveryStatus === "ENTREGUE");
+    await tx.jpPackage.update({ where: { id: c.packageId }, data: done ? { status: "ENTREGUE", deliveredAt: new Date() } : { status: "COBRANDO", deliveredAt: null } });
+    return { pkg: c.packageId };
   });
-  if (err) return { error: err };
-  await logActivity("jp", `Pacote despachado: ${tracking}`);
-  revalidateAll();
-  revalidatePath(`/admin/japao/pacotes/${id}`);
+  if ("error" in res) return { error: res.error };
+  revalidatePkg(res.pkg);
   return { ok: true };
-}
-
-export async function packageStatusAction(form: FormData) {
-  const id = str(form, "id", 50);
-  const status = str(form, "status", 20);
-  if (!["ENVIADO", "NO_BRASIL", "ENTREGUE"].includes(status)) return;
-  await asAdmin(async (tx) => {
-    const p = await tx.jpPackage.findUnique({ where: { id } });
-    if (!p || !["ENVIADO", "NO_BRASIL", "ENTREGUE"].includes(p.status)) return;
-    await tx.jpPackage.update({ where: { id }, data: { status, deliveredAt: status === "ENTREGUE" ? new Date() : null } });
-    await tx.jpItem.updateMany({ where: { packageId: id }, data: { status } });
-  });
-  revalidateAll();
-  revalidatePath(`/admin/japao/pacotes/${id}`);
-}
-
-export async function markReminderAction(form: FormData) {
-  const id = str(form, "id", 50);
-  const which = str(form, "which", 5);
-  await asAdmin((tx) => tx.jpPackage.update({ where: { id }, data: which === "72" ? { remind72At: new Date() } : { remind24At: new Date() } }));
-  revalidatePath(`/admin/japao/pacotes/${id}`);
-}
-
-export async function adminCpfConfirmAction(form: FormData) {
-  const id = str(form, "id", 50);
-  const on = form.get("on") === "1";
-  await asAdmin((tx) => tx.jpPackage.update({ where: { id }, data: { cpfConfirmedAt: on ? new Date() : null } }));
-  revalidateAll();
-  revalidatePath(`/admin/japao/pacotes/${id}`);
 }
 
 export async function removeFromPackageAction(form: FormData) {
@@ -375,16 +436,14 @@ export async function removeFromPackageAction(form: FormData) {
     if (!p || p.status !== "ABERTO") return;
     await tx.jpItem.updateMany({ where: { id: itemId, packageId: id }, data: { packageId: null, status: "ARMAZEM" } });
   });
-  revalidateAll();
-  revalidatePath(`/admin/japao/pacotes/${id}`);
+  revalidatePkg(id);
 }
 
 export async function deletePackageAction(form: FormData) {
   const id = str(form, "id", 50);
   const ok = await asAdmin(async (tx) => {
     const p = await tx.jpPackage.findUnique({ where: { id } });
-    if (!p || !["ABERTO", "COBRANDO"].includes(p.status)) return false;
-    if (await tx.jpShipCharge.count({ where: { packageId: id, paidAt: { not: null } } })) return false;
+    if (!p || p.status !== "ABERTO") return false;
     // itens voltam a ficar guardados no fornecedor
     await tx.jpItem.updateMany({ where: { packageId: id }, data: { packageId: null, status: "ARMAZEM" } });
     await tx.jpShipCharge.deleteMany({ where: { packageId: id } });
