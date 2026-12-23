@@ -26,6 +26,9 @@ export default async function PointsPage() {
           ["❓ Quem é esse Pokémon? (acertar primeiro)", `+${g.pokemon.points}`],
           ["💰 Adivinhe o preço (chute mais perto)", `+${g.preco.points}`],
           ["🔴 Pokébola (capturar primeiro)", `+${g.pokebola.points} · shiny ✨ +${g.pokebola.shinyPoints}`],
+          ["🔀 Pokémon embaralhado (acertar primeiro)", `+${g.anagrama.points}`],
+          ["🧠 Quiz Pokémon (acertar primeiro)", `+${g.quiz.points}`],
+          ["📚 Qual é a coleção? (acertar primeiro)", `+${g.colecao.points}`],
         ] as [string, string][])
       : []),
     ...(p.ranking.some(Boolean) ? ([["🏆 Top 3 do ranking do mês", p.ranking.map((v) => `+${v}`).join(" / ")]] as [string, string][]) : []),

@@ -28,10 +28,13 @@ export async function saveGamesAction(c: GamesConfig) {
       shinyPoints: int(c.pokebola.shinyPoints, 0, 10000, 50),
       shinyChance: int(c.pokebola.shinyChance, 0, 100, 5),
     },
+    anagrama: { enabled: Boolean(c.anagrama?.enabled), perDay: int(c.anagrama?.perDay, 0, 50, 2), points: int(c.anagrama?.points, 0, 1000, 10) },
+    quiz: { enabled: Boolean(c.quiz?.enabled), perDay: int(c.quiz?.perDay, 0, 50, 2), points: int(c.quiz?.points, 0, 1000, 10) },
+    colecao: { enabled: Boolean(c.colecao?.enabled), perDay: int(c.colecao?.perDay, 0, 50, 1), points: int(c.colecao?.points, 0, 1000, 15) },
     days: [...new Set((c.days ?? []).map(Number).filter((d) => d >= 0 && d <= 6))].sort(),
     mode: c.mode === "fixo" ? "fixo" : "aleatorio",
     slots: (c.slots ?? [])
-      .filter((s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s.time) && ["POKEMON", "PRECO", "POKEBOLA", "SURPRESA"].includes(s.kind))
+      .filter((s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s.time) && ["POKEMON", "PRECO", "POKEBOLA", "ANAGRAMA", "QUIZ", "COLECAO", "SURPRESA"].includes(s.kind))
       .sort((a, b) => a.time.localeCompare(b.time))
       .slice(0, 24),
   };

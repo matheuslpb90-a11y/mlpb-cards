@@ -455,7 +455,7 @@ const HELP = [
   "*!brothers* — lista os parceiros",
   "*!leilomania* 120 — (respondendo a pessoa) lança compra de R$ 120 no Leilomania",
   "*!darpontos* 50 motivo — (respondendo a pessoa) dá ou tira pontos (use -50)",
-  "*!jogo* pokemon | preco | pokebola — começa um jogo agora",
+  "*!jogo* pokemon | preco | pokebola | embaralhado | quiz | colecao — começa um jogo agora",
 ].join("\n");
 
 async function runCommand(c: ModConfig, msg: InMsg, text: string): Promise<string | null> {
@@ -613,7 +613,7 @@ async function runCommand(c: ModConfig, msg: InMsg, text: string): Promise<strin
       return say(g, `${mention(target)} saiu da lista de parceiros.`, [target]).then(() => "!unbrother");
     }
     case "!jogo": {
-      const kind = /pre[cç]o/i.test(args) ? "PRECO" : /bola|captura/i.test(args) ? "POKEBOLA" : "POKEMON";
+      const kind = /pre[cç]o/i.test(args) ? "PRECO" : /bola|captura/i.test(args) ? "POKEBOLA" : /embaralh|anagrama/i.test(args) ? "ANAGRAMA" : /quiz/i.test(args) ? "QUIZ" : /cole[cç]/i.test(args) ? "COLECAO" : "POKEMON";
       const { startRound } = await import("./games");
       return startRound(kind, g)
         .then(() => `!jogo ${kind}`)

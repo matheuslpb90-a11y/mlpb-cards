@@ -6,12 +6,14 @@ import { phoneKey } from "./phone";
 import { siteUrl } from "./orders";
 import { formatBRL } from "./money";
 import NAMES from "@/data/pokemon-names.json";
+import QUIZ from "@/data/pokemon-quiz.json";
 
 // Jogos do grupo: Quem é esse Pokémon?, Adivinhe o preço e Pokébola (com Pokédex).
 // O agendador (a cada minuto) abre rodadas em horários aleatórios dentro da janela configurada
 // e encerra as que passaram do tempo. Pontos via MLPB Points (respeitando o limite diário de jogos).
 
-export type GameKind = "POKEMON" | "PRECO" | "POKEBOLA";
+export type GameKind = "POKEMON" | "PRECO" | "POKEBOLA" | "ANAGRAMA" | "QUIZ" | "COLECAO";
+type Simple = { enabled: boolean; perDay: number; points: number };
 export type GamesConfig = {
   enabled: boolean;
   startHour: number;
@@ -22,6 +24,9 @@ export type GamesConfig = {
   pokemon: { enabled: boolean; perDay: number; points: number };
   preco: { enabled: boolean; perDay: number; points: number };
   pokebola: { enabled: boolean; perDay: number; points: number; shinyPoints: number; shinyChance: number };
+  anagrama: Simple;
+  quiz: Simple;
+  colecao: Simple;
   days: number[]; // dias da semana com jogos (0=dom..6=sáb)
   mode: "aleatorio" | "fixo"; // aleatório: horários sorteados na janela · fixo: nos horários da agenda
   slots: GameSlot[]; // agenda do modo fixo
@@ -38,6 +43,9 @@ export const DEFAULT_GAMES: GamesConfig = {
   pokemon: { enabled: true, perDay: 3, points: 10 },
   preco: { enabled: true, perDay: 2, points: 15 },
   pokebola: { enabled: true, perDay: 3, points: 5, shinyPoints: 50, shinyChance: 5 },
+  anagrama: { enabled: true, perDay: 2, points: 10 },
+  quiz: { enabled: true, perDay: 2, points: 10 },
+  colecao: { enabled: true, perDay: 1, points: 15 },
   days: [0, 1, 2, 3, 4, 5, 6],
   mode: "aleatorio",
   slots: [
@@ -64,6 +72,9 @@ export async function getGamesConfig(): Promise<GamesConfig> {
       pokemon: { ...DEFAULT_GAMES.pokemon, ...c.pokemon },
       preco: { ...DEFAULT_GAMES.preco, ...c.preco },
       pokebola: { ...DEFAULT_GAMES.pokebola, ...c.pokebola },
+      anagrama: { ...DEFAULT_GAMES.anagrama, ...c.anagrama },
+      quiz: { ...DEFAULT_GAMES.quiz, ...c.quiz },
+      colecao: { ...DEFAULT_GAMES.colecao, ...c.colecao },
     };
   } catch {
     return DEFAULT_GAMES;
@@ -73,7 +84,34 @@ export async function saveGamesConfig(c: GamesConfig) {
   await db.setting.upsert({ where: { key: "gamesConfig" }, create: { key: "gamesConfig", value: JSON.stringify(c) }, update: { value: JSON.stringify(c) } });
 }
 
+/** Chave da configuração de cada jogo. */
+export const GAME_KEY = { POKEMON: "pokemon", PRECO: "preco", POKEBOLA: "pokebola", ANAGRAMA: "anagrama", QUIZ: "quiz", COLECAO: "colecao" } as const;
+export const GAME_KINDS = Object.keys(GAME_KEY) as GameKind[];
+
 // ---- utilidades ----
+const LETTERS = ["A", "B", "C", "D"];
+function shuffle<T>(a: T[]): T[] {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+/** Nome embaralhado (letras maiúsculas separadas), nunca igual ao original. */
+function scramble(name: string) {
+  const letters = name.toUpperCase().replace(/[^A-Z0-9]/g, "").split("");
+  for (let k = 0; k < 20; k++) {
+    const s = shuffle(letters);
+    if (s.join("") !== letters.join("")) return s.join(" ");
+  }
+  return [...letters].reverse().join(" ");
+}
+/** Resposta de múltipla escolha: "a", "B", "c)", "D." → índice 0..3 */
+const choice = (text: string) => {
+  const m = text.trim().match(/^([a-d])\s*[).]?$/i);
+  return m ? m[1].toUpperCase().charCodeAt(0) - 65 : -1;
+};
 const pokeName = (dex: number) => (NAMES as string[])[dex - 1] ?? `#${dex}`;
 export const artwork = (dex: number, shiny = false) =>
   `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${shiny ? "shiny/" : ""}${dex}.png`;
@@ -113,17 +151,54 @@ export async function startRound(kind: GameKind, group?: string) {
   if (await db.gameRound.findFirst({ where: { group: g, status: "ATIVO" } })) throw new Error("Já tem um jogo rolando no grupo.");
   const endsAt = new Date(Date.now() + Math.max(1, c.roundMinutes) * 60_000);
   const min = Math.max(1, c.roundMinutes);
+  // activeKey é único: se duas execuções do agendador tentarem abrir ao mesmo tempo, só uma consegue
+  const open = async (data: { type: GameKind; answer: string; dataJson: string }) => {
+    try {
+      return await db.gameRound.create({ data: { ...data, group: g, endsAt, activeKey: g } });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2002") throw new Error("Já tem um jogo rolando no grupo.");
+      throw e;
+    }
+  };
+
+  if (kind === "ANAGRAMA") {
+    const pool = (NAMES as string[]).slice(0, Math.min(c.maxDex, NAMES.length)).filter((n) => /^[A-Za-z]{4,10}$/.test(n));
+    const name = pool[Math.floor(Math.random() * pool.length)];
+    const r = await open({ type: kind, answer: name, dataJson: JSON.stringify({ dex: (NAMES as string[]).indexOf(name) + 1 }) });
+    await sendText(g, `🔀 *POKÉMON EMBARALHADO!*\nDesembaralhe as letras:\n\n*${scramble(name)}*\n\nO primeiro a mandar o nome certo ganha *${c.anagrama.points} MLPB Points*! ⏰ ${min} min`);
+    return r;
+  }
+  if (kind === "QUIZ") {
+    const q = (QUIZ as { q: string; a: string; w: string[] }[])[Math.floor(Math.random() * QUIZ.length)];
+    const opts = shuffle([q.a, ...q.w.slice(0, 3)]);
+    const r = await open({ type: kind, answer: String(opts.indexOf(q.a)), dataJson: JSON.stringify({ q: q.q, opts }) });
+    await sendText(g, `🧠 *QUIZ POKÉMON!*\n${q.q}\n\n${opts.map((o, i) => `*${LETTERS[i]})* ${o}`).join("\n")}\n\nResponda só com a letra. Vale a 1ª resposta de cada um! O primeiro a acertar ganha *${c.quiz.points} MLPB Points*. ⏰ ${min} min`);
+    return r;
+  }
+  if (kind === "COLECAO") {
+    const where = { active: true, stock: { gt: 0 }, imageUrl: { not: "" }, setName: { not: "" } };
+    const sets = (await db.card.findMany({ where, distinct: ["setName"], select: { setName: true } })).map((x) => x.setName);
+    if (sets.length < 4) throw new Error("Preciso de cartas de pelo menos 4 coleções diferentes no estoque.");
+    const n = await db.card.count({ where });
+    const card = await db.card.findFirst({ where, skip: Math.floor(Math.random() * n) });
+    if (!card) throw new Error("Carta não encontrada.");
+    const opts = shuffle([card.setName, ...shuffle(sets.filter((x) => x !== card.setName)).slice(0, 3)]);
+    const r = await open({ type: kind, answer: String(opts.indexOf(card.setName)), dataJson: JSON.stringify({ cardId: card.id, name: card.name, opts }) });
+    const img = card.imageUrl.startsWith("http") ? card.imageUrl : `${siteUrl()}${card.imageUrl}`;
+    await sendImage(g, img, `📚 *DE QUAL COLEÇÃO É ESTA CARTA?*\n*${card.name}*\n\n${opts.map((o, i) => `*${LETTERS[i]})* ${o}`).join("\n")}\n\nResponda só com a letra. Vale a 1ª resposta de cada um! O primeiro a acertar ganha *${c.colecao.points} MLPB Points*. ⏰ ${min} min`);
+    return r;
+  }
 
   if (kind === "POKEMON") {
     const dex = rand(Math.min(c.maxDex, NAMES.length));
-    const r = await db.gameRound.create({ data: { type: kind, group: g, answer: pokeName(dex), dataJson: JSON.stringify({ dex }), endsAt } });
+    const r = await open({ type: kind, answer: pokeName(dex), dataJson: JSON.stringify({ dex }) });
     await sendImage(g, `${siteUrl()}/api/jogos/silhueta/${r.id}`, `❓ *QUEM É ESSE POKÉMON?*\nO primeiro a mandar o nome certo ganha *${c.pokemon.points} MLPB Points*! ⏰ ${min} min`);
     return r;
   }
   if (kind === "POKEBOLA") {
     const dex = rand(Math.min(c.maxDex, NAMES.length));
     const shiny = Math.random() * 100 < c.pokebola.shinyChance;
-    const r = await db.gameRound.create({ data: { type: kind, group: g, answer: String(dex), dataJson: JSON.stringify({ dex, shiny, name: pokeName(dex) }), endsAt } });
+    const r = await open({ type: kind, answer: String(dex), dataJson: JSON.stringify({ dex, shiny, name: pokeName(dex) }) });
     await sendImage(
       g,
       artwork(dex, shiny),
@@ -136,7 +211,7 @@ export async function startRound(kind: GameKind, group?: string) {
   if (n === 0) throw new Error("Nenhuma carta com foto e preço no estoque.");
   const card = await db.card.findFirst({ where: { active: true, stock: { gt: 0 }, priceCents: { gt: 0 }, imageUrl: { not: "" } }, skip: Math.floor(Math.random() * n) });
   if (!card) throw new Error("Carta não encontrada.");
-  const r = await db.gameRound.create({ data: { type: kind, group: g, answer: String(card.priceCents), dataJson: JSON.stringify({ cardId: card.id, name: card.name }), endsAt } });
+  const r = await open({ type: kind, answer: String(card.priceCents), dataJson: JSON.stringify({ cardId: card.id, name: card.name }) });
   const img = card.imageUrl.startsWith("http") ? card.imageUrl : `${siteUrl()}${card.imageUrl}`;
   await sendImage(
     g,
@@ -155,12 +230,43 @@ export async function gameMessage(msg: { group: string; phone: string; name: str
   if (!round) return null;
   const c = await getGamesConfig();
 
+  if (round.type === "ANAGRAMA") {
+    const t = norm(text);
+    const a = norm(round.answer);
+    if (!t || !t.includes(a) || t.length > a.length + 10) return null;
+    const won = await db.gameRound.updateMany({ where: { id: round.id, status: "ATIVO" }, data: { status: "ENCERRADO", activeKey: null, winnerPhone: phoneKey(msg.phone), winnerName: msg.name } });
+    if (!won.count) return null;
+    const dex = (JSON.parse(round.dataJson) as { dex: number }).dex;
+    const pts = await award(msg.phone, msg.name, c.anagrama.points, `Pokémon embaralhado (${round.answer})`);
+    await sendImage(msg.group, artwork(dex), `🎉 ${mention(msg.phone)} desembaralhou! É o *${round.answer}*!${pts ? ` +${pts} MLPB Points 🪙` : ""}`).catch(() => {});
+    return `jogo: embaralhado ${round.answer}`;
+  }
+
+  if (round.type === "QUIZ" || round.type === "COLECAO") {
+    const pick = choice(text);
+    if (pick < 0) return null;
+    // vale só a 1ª resposta de cada pessoa (evita chutar todas as letras)
+    const firstGuess = await db.gameGuess.create({ data: { roundId: round.id, phone: phoneKey(msg.phone), name: msg.name, cents: pick } }).catch(() => null);
+    if (!firstGuess || pick !== Number(round.answer)) return null;
+    const won = await db.gameRound.updateMany({ where: { id: round.id, status: "ATIVO" }, data: { status: "ENCERRADO", activeKey: null, winnerPhone: phoneKey(msg.phone), winnerName: msg.name } });
+    if (!won.count) return null;
+    const d = JSON.parse(round.dataJson) as { opts: string[]; cardId?: string; name?: string };
+    const quiz = round.type === "QUIZ";
+    const pts = await award(msg.phone, msg.name, quiz ? c.quiz.points : c.colecao.points, quiz ? "Quiz Pokémon" : `Qual a coleção (${d.name})`);
+    await whapiTextEx(
+      msg.group,
+      `🎉 ${mention(msg.phone)} acertou! Resposta: *${LETTERS[pick]}) ${d.opts[pick]}*${pts ? ` +${pts} MLPB Points 🪙` : ""}${d.cardId ? `\n\n🛒 Essa carta está à venda: ${siteUrl()}/cartas/${d.cardId}` : ""}`,
+      { mentions: [msg.phone] },
+    ).catch(() => {});
+    return `jogo: ${quiz ? "quiz" : "coleção"} acertou`;
+  }
+
   if (round.type === "POKEMON") {
     const t = norm(text);
     const a = norm(round.answer);
     if (!t || !t.includes(a) || t.length > a.length + 10) return null;
     // garante um vencedor só (corrida entre mensagens)
-    const won = await db.gameRound.updateMany({ where: { id: round.id, status: "ATIVO" }, data: { status: "ENCERRADO", winnerPhone: phoneKey(msg.phone), winnerName: msg.name } });
+    const won = await db.gameRound.updateMany({ where: { id: round.id, status: "ATIVO" }, data: { status: "ENCERRADO", activeKey: null, winnerPhone: phoneKey(msg.phone), winnerName: msg.name } });
     if (!won.count) return null;
     const dex = (JSON.parse(round.dataJson) as { dex: number }).dex;
     const pts = await award(msg.phone, msg.name, c.pokemon.points, `Quem é esse Pokémon? (${round.answer})`);
@@ -178,7 +284,7 @@ export async function gameMessage(msg: { group: string; phone: string; name: str
   }
 
   if (round.type === "POKEBOLA" && /^[!/#.](captura|capturar|pokebola|pokébola)\b/i.test(text)) {
-    const won = await db.gameRound.updateMany({ where: { id: round.id, status: "ATIVO" }, data: { status: "ENCERRADO", winnerPhone: phoneKey(msg.phone), winnerName: msg.name } });
+    const won = await db.gameRound.updateMany({ where: { id: round.id, status: "ATIVO" }, data: { status: "ENCERRADO", activeKey: null, winnerPhone: phoneKey(msg.phone), winnerName: msg.name } });
     if (!won.count) return null;
     const d = JSON.parse(round.dataJson) as { dex: number; shiny: boolean; name: string };
     await db.capture.create({ data: { phone: phoneKey(msg.phone), name: msg.name, dex: d.dex, pokemon: d.name, shiny: d.shiny } });
@@ -199,12 +305,19 @@ async function closeExpired() {
   const due = await db.gameRound.findMany({ where: { status: "ATIVO", endsAt: { lte: new Date() } } });
   const c = await getGamesConfig();
   for (const r of due) {
-    const done = await db.gameRound.updateMany({ where: { id: r.id, status: "ATIVO" }, data: { status: "ENCERRADO" } });
+    const done = await db.gameRound.updateMany({ where: { id: r.id, status: "ATIVO" }, data: { status: "ENCERRADO", activeKey: null } });
     if (!done.count) continue;
     try {
       if (r.type === "POKEMON") {
         const dex = (JSON.parse(r.dataJson) as { dex: number }).dex;
         await sendImage(r.group, artwork(dex), `⏰ Tempo esgotado! Era o *${r.answer}*. Ninguém acertou dessa vez.`);
+      } else if (r.type === "ANAGRAMA") {
+        const dex = (JSON.parse(r.dataJson) as { dex: number }).dex;
+        await sendImage(r.group, artwork(dex), `⏰ Tempo esgotado! Era o *${r.answer}*. Ninguém desembaralhou dessa vez.`);
+      } else if (r.type === "QUIZ" || r.type === "COLECAO") {
+        const d = JSON.parse(r.dataJson) as { opts: string[]; cardId?: string };
+        const k = Number(r.answer);
+        await sendText(r.group, `⏰ Tempo esgotado! A resposta era *${LETTERS[k]}) ${d.opts[k]}*.${d.cardId ? `\n\n🛒 Essa carta está à venda: ${siteUrl()}/cartas/${d.cardId}` : ""}`);
       } else if (r.type === "POKEBOLA") {
         const d = JSON.parse(r.dataJson) as { name: string; shiny: boolean };
         await sendText(r.group, `💨 O ${d.name}${d.shiny ? " shiny" : ""} fugiu! Fica para a próxima.`);
@@ -248,10 +361,18 @@ export async function gamesTick() {
       if (!Number.isFinite(at) || nowMin < at || nowMin > at + 15) continue;
       const since = new Date(startOfDayBR().getTime() + at * 60_000);
       if (await db.gameRound.findFirst({ where: { group: g, createdAt: { gte: since } } })) continue;
-      const enabled = (["POKEMON", "PRECO", "POKEBOLA"] as GameKind[]).filter((k) => c[k === "POKEMON" ? "pokemon" : k === "PRECO" ? "preco" : "pokebola"].enabled);
-      const kind = s.kind === "SURPRESA" ? enabled[Math.floor(Math.random() * enabled.length)] : s.kind;
-      if (!kind) return;
-      await startRound(kind, g).catch((e) => log("erro-jogos", { acao: "abrir", kind, error: String(e) }));
+      const enabled = GAME_KINDS.filter((k) => c[GAME_KEY[k]].enabled);
+      // surpresa: sorteia; se o jogo sorteado não puder abrir (ex.: estoque sem coleções), tenta outro
+      const order = s.kind === "SURPRESA" ? shuffle(enabled) : [s.kind];
+      for (const kind of order) {
+        try {
+          await startRound(kind, g);
+          return;
+        } catch (e) {
+          await log("erro-jogos", { acao: "abrir", kind, error: String(e) });
+          if (String(e).includes("Já tem um jogo")) return;
+        }
+      }
       return;
     }
     return;
@@ -264,13 +385,7 @@ export async function gamesTick() {
   const today = startOfDayBR();
   const counts = await db.gameRound.groupBy({ by: ["type"], where: { group: g, createdAt: { gte: today } }, _count: true });
   const done = (k: GameKind) => counts.find((x) => x.type === k)?._count ?? 0;
-  const left: [GameKind, number][] = (
-    [
-      ["POKEMON", c.pokemon.enabled ? c.pokemon.perDay - done("POKEMON") : 0],
-      ["PRECO", c.preco.enabled ? c.preco.perDay - done("PRECO") : 0],
-      ["POKEBOLA", c.pokebola.enabled ? c.pokebola.perDay - done("POKEBOLA") : 0],
-    ] as [GameKind, number][]
-  ).filter(([, n]) => n > 0);
+  const left: [GameKind, number][] = GAME_KINDS.map((k): [GameKind, number] => [k, c[GAME_KEY[k]].enabled ? c[GAME_KEY[k]].perDay - done(k) : 0]).filter(([, n]) => n > 0);
   const remaining = left.reduce((s, [, n]) => s + n, 0);
   if (remaining === 0) return;
   // distribui as rodadas que faltam ao longo do resto da janela

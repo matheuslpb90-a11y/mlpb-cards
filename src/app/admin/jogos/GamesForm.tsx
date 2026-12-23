@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import type { GameKind, GameSlot, GamesConfig } from "@/lib/games";
 
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const KINDS: [GameSlot["kind"], string][] = [["POKEMON", "❓ Quem é esse Pokémon?"], ["PRECO", "💰 Adivinhe o preço"], ["POKEBOLA", "🔴 Pokébola"], ["SURPRESA", "🎲 Surpresa (sorteia um)"]];
+const KINDS: [GameSlot["kind"], string][] = [["POKEMON", "❓ Quem é esse Pokémon?"], ["PRECO", "💰 Adivinhe o preço"], ["POKEBOLA", "🔴 Pokébola"], ["ANAGRAMA", "🔀 Pokémon embaralhado"], ["QUIZ", "🧠 Quiz Pokémon"], ["COLECAO", "📚 Qual é a coleção?"], ["SURPRESA", "🎲 Surpresa (sorteia um)"]];
 import { saveGamesAction, startGameNowAction } from "./actions";
 
 export function GamesForm({ initial }: { initial: GamesConfig }) {
@@ -15,7 +15,7 @@ export function GamesForm({ initial }: { initial: GamesConfig }) {
   const router = useRouter();
   const n = (v: number, on: (x: number) => void, w = "w-20") => <input type="number" className={`input ${w}`} value={v} onChange={(e) => on(Number(e.target.value))} />;
   const now = (k: GameKind) => confirm("Começar esse jogo no grupo agora?") && start(async () => { setMsg(await startGameNowAction(k)); router.refresh(); });
-  const game = (k: "pokemon" | "preco" | "pokebola", kind: GameKind, title: string, desc: string) => (
+  const game = (k: "pokemon" | "preco" | "pokebola" | "anagrama" | "quiz" | "colecao", kind: GameKind, title: string, desc: string) => (
     <div className="space-y-2 rounded-lg border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 font-semibold">
@@ -83,6 +83,9 @@ export function GamesForm({ initial }: { initial: GamesConfig }) {
       {game("pokemon", "POKEMON", "❓ Quem é esse Pokémon?", "O bot posta a silhueta; o primeiro a mandar o nome certo ganha. Depois revela a imagem.")}
       {game("preco", "PRECO", "💰 Adivinhe o preço", "O bot mostra uma carta do seu estoque; vale o 1º palpite de cada um; quem chegar mais perto ganha. No fim, o link para comprar.")}
       {game("pokebola", "POKEBOLA", "🔴 Pokébola", "Um Pokémon selvagem aparece; o primeiro a digitar !captura leva para a Pokédex (!pokedex). Shiny é raro e vale mais.")}
+      {game("anagrama", "ANAGRAMA", "🔀 Pokémon embaralhado", "O bot manda as letras de um Pokémon embaralhadas; o primeiro a mandar o nome certo ganha.")}
+      {game("quiz", "QUIZ", "🧠 Quiz Pokémon", "Pergunta de múltipla escolha sobre Pokémon e o TCG (A, B, C ou D). Vale a 1ª resposta de cada um; o primeiro a acertar ganha.")}
+      {game("colecao", "COLECAO", "📚 Qual é a coleção?", "O bot mostra uma carta do seu estoque e 4 coleções; vale a 1ª resposta de cada um. No fim, o link para comprar a carta.")}
       {msg?.error && <p className="text-sm text-red-300">{msg.error}</p>}
       {msg?.ok && <p className="text-sm text-green-300">{msg.ok}</p>}
       <button className="btn-primary w-full" disabled={pending} onClick={() => start(async () => setMsg(await saveGamesAction(c)))}>{pending ? "Salvando…" : "Salvar jogos"}</button>

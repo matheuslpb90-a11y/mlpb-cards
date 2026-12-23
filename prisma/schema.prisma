@@ -440,8 +440,9 @@ model PointBid {
 // Rodadas dos jogos do grupo (Quem é esse Pokémon?, Adivinhe o preço, Pokébola)
 model GameRound {
   id          String   @id @default(cuid())
-  type        String // POKEMON | PRECO | POKEBOLA
+  type        String // POKEMON | PRECO | POKEBOLA | ANAGRAMA | QUIZ | COLECAO
   group       String
+  activeKey   String? // = group enquanto ATIVO; índice único em prisma/post.sql impede duas rodadas ao mesmo tempo no grupo
   answer      String // nome do Pokémon / preço em centavos / dex
   dataJson    String   @default("{}")
   status      String   @default("ATIVO") // ATIVO | ENCERRADO

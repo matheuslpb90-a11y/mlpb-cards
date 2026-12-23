@@ -22,6 +22,8 @@ if (env.DATABASE_URL) {
   // MLPB Japão: liga a segurança por linha no banco (idempotente). Se falhar, o site continua filtrando por cliente no código.
   try { run("prisma db execute --file prisma/jp-rls.sql --schema prisma/schema.prisma"); }
   catch { console.warn("\n⚠️  Não foi possível aplicar prisma/jp-rls.sql (segurança por linha do MLPB Japão).\n"); }
+  try { run("prisma db execute --file prisma/post.sql --schema prisma/schema.prisma"); }
+  catch { console.warn("\n⚠️  Não foi possível aplicar prisma/post.sql.\n"); }
   run("prisma db seed");
 } else {
   console.warn("\n⚠️  Banco de dados não conectado (DATABASE_URL ausente). Conecte o Neon em Storage e faça Redeploy.\n");
