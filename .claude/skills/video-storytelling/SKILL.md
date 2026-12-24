@@ -3,7 +3,7 @@ name: video-storytelling
 description: Design and build the visual layer of a long-form talking-head video as one persistent world the camera moves through, instead of a sequence of separate graphics. Use when asked to edit a video, add motion graphics, design the visuals for a script, plan an edit, or fix an edit judged confusing, text-heavy, hard to follow, or "clearly made by an AI". Covers the persistent world, camera grammar, the spotlight rule, spatial open loops, ornament and token discipline, transcript timing, and the verification gates.
 ---
 
-> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/` e `docs/` citados aqui ficam em `video/herk-edit-kit/` deste repositório.
+> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/`, `docs/`, `MOTION_PHILOSOPHY.md` e `video-projects/` citados aqui ficam em `video/herk-edit-kit/` deste repositório; rode os comandos `npm run` a partir dessa pasta.
 
 
 # Video storytelling

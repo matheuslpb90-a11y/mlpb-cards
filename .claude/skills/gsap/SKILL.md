@@ -3,7 +3,7 @@ name: gsap
 description: GSAP animation reference for HyperFrames. Covers gsap.to(), from(), fromTo(), easing, stagger, defaults, timelines (gsap.timeline(), position parameter, labels, nesting, playback), and performance (transforms, will-change, quickTo). Use when writing GSAP animations in HyperFrames compositions.
 ---
 
-> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/` e `docs/` citados aqui ficam em `video/herk-edit-kit/` deste repositório.
+> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/`, `docs/`, `MOTION_PHILOSOPHY.md` e `video-projects/` citados aqui ficam em `video/herk-edit-kit/` deste repositório; rode os comandos `npm run` a partir dessa pasta.
 
 
 # GSAP

@@ -3,7 +3,7 @@ name: make-a-video
 description: Beginner-friendly end-to-end video creator for HyperFrames. Use when the user says "make a video", "create a video", "new video", "build a video", "video from scratch", "I want to make a video", "help me create a video", or when someone who's never used HyperFrames before arrives with a concept, script, or rough idea and wants a finished MP4. Interviews the user in one pass, then builds the full video with mandatory preview and visual-verification gates.
 ---
 
-> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/` e `docs/` citados aqui ficam em `video/herk-edit-kit/` deste repositório.
+> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/`, `docs/`, `MOTION_PHILOSOPHY.md` e `video-projects/` citados aqui ficam em `video/herk-edit-kit/` deste repositório; rode os comandos `npm run` a partir dessa pasta.
 
 
 # Make a Video — The Beginner-to-Finished-MP4 Skill
@@ -244,7 +244,6 @@ Full preflight + pre-delivery checklist: `Read: references/build-checklist.md`
 - **DO NOT ask the user for assets** before inventorying their workspace.
 - **DO NOT skip the `tl.to({}, { duration: SLOT_DURATION }, 0)` anchor tween** at the end of every sub-composition timeline. MOTION_PHILOSOPHY Law 11.
 - **DO NOT use `Math.random()` / `Date.now()`** inside render logic. Seeded hashes only.
-- **DO NOT add `class="clip"` to `<video>` tags.** It breaks them.
 - **DO NOT impose a brand on the user.** Ask first; fall back to MOTION_PHILOSOPHY defaults only when they explicitly decline.
 
 ---

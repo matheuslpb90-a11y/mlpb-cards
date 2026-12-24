@@ -1,20 +1,20 @@
 # Step 7: Validate & Deliver
 
-## Lint + Validate
+## Lint + Check
 
 Run in sequence. Fix all errors before proceeding to the next command.
 
 ```bash
 npx hyperframes lint
-npx hyperframes validate
+npx hyperframes check
 ```
 
 `lint` checks HTML structure statically — missing attributes, timeline registration, tween conflicts, CSS transform + GSAP conflicts (including inline styles).
-`validate` loads the composition in headless Chrome and catches runtime JS errors, missing assets, and failed network requests.
+`check` loads the composition in headless Chrome and catches runtime errors, contrast failures, and layout and motion problems.
 
 ## Visual Verification (snapshot)
 
-After lint and validate pass, capture snapshot frames to SEE your own output:
+After lint and check pass, capture snapshot frames to SEE your own output:
 
 ```bash
 npx hyperframes snapshot <project-dir> --at <beat-midpoints>
@@ -103,7 +103,7 @@ Write a `HANDOFF.md` for multi-session continuity:
 
 npx hyperframes preview
 npx hyperframes lint
-npx hyperframes validate
+npx hyperframes check
 npx hyperframes snapshot <project-dir> --at <beat-midpoints>
 npx hyperframes render --output renders/final.mp4
 ```

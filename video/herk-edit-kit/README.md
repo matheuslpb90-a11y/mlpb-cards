@@ -47,7 +47,6 @@ https://github.com/user-attachments/assets/4ad48761-d14c-407a-9dec-1b76a9afb04a
 - Transcription, silence cutting, mistake detection, reviewed cut rendering,
   transcript retiming, EDL review, beat-sync validation, and preflight tools.
 - **Short-form editing:** reels, YouTube Shorts, hook and payoff planning, precise captions, moving B-roll, and audio review.
-- **12 existing teaching projects** preserved from the original kit.
 - A synthetic starter composition and editing fixture that need no footage or API key.
 
 ## Tools and optional services
@@ -141,9 +140,9 @@ measure a music take's beat grid, splice it onto the cut grid, and premix sound 
 ## Existing examples and migration
 
 This is the main Herk Edit Kit repository. The newer video-pipeline kit has been
-merged here with both Git histories preserved. The original 12 projects remain
-in `video-projects/`, alongside the original shared brand examples and the
-`make-a-video`, `short-form-video`, and `website-to-hyperframes` skills.
+merged here with both Git histories preserved. The original 12 teaching
+projects are not in this copy; the `make-a-video`, `short-form-video`, and
+`website-to-hyperframes` skills are.
 Use `short-form-edit` for new reels; `short-form-video` documents the older May
 Shorts compositions. [Migration and compatibility notes](docs/MIGRATION.md).
 
@@ -157,7 +156,6 @@ Shorts compositions. [Migration and compatibility notes](docs/MIGRATION.md).
 | Card library and design tokens | [Library guide](style-library/GUIDE.md) |
 | Searchable card metadata | [registry.json](style-library/registry.json) |
 | Whole-scene templates | [Template guide](style-templates/README.md) |
-| Codex setup and mirroring | [.codex/README.md](.codex/README.md) |
 | Release checks and limits | [Verification](docs/VERIFICATION.md) |
 | Third-party resources | [Notices](THIRD_PARTY_NOTICES.md) |
 

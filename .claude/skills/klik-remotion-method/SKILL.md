@@ -4,7 +4,7 @@ description: >-
   The Klik production method — takes a user from prompt to COMPLETE animated
   video (motion graphics + typography) in Remotion. Runs a fixed discovery
   questioning sequence into a single source of truth, then a visual storyboard
-  the user approves as PIXELS, then a frozen execution plan built on Opus.
+  the user approves as PIXELS, then a frozen execution plan built in a fresh context.
   Trigger whenever the user asks to produce a full video — "make a
   promo/launch/brand video", "create an animated video for X", "turn this
   script into a video" — or when a project contains *_animation_SSOT.md /
@@ -51,7 +51,7 @@ yourself. **A look-pass cannot catch durations** — the arithmetic checks
 |---|---|---|---|
 | 1 Discovery — items 1–8 | Producer (1–4) · Asset Wrangler (5) · Copy Editor (6) · Music Supervisor (7) · DP (8) | `<project>_animation_SSOT.md` | **Text** — user approves the SSOT |
 | 2 Storyboard — item 9 | Storyboard Artist | `<project>_storyboard.html` + `boards/` stills | **PIXELS** — user approves real stills |
-| 3 Execution plan | Tech Director | `<project>_execution_plan.md` | **Text** — user approves, then FROZEN; switch to Opus |
+| 3 Execution plan | Tech Director | `<project>_execution_plan.md` | **Text** — user approves, then FROZEN; build in a fresh context |
 | 4 Build | Animator | compositions | **PIXELS** — proof scene first, then per-scene |
 | 5 QA | QA (fresh context) | final render | klik-anim Part D pre-flight + klik-cam checklist + board match |
 
@@ -86,10 +86,10 @@ every section asks "do you have one?" before making one.
 Artifacts are the context transfer — a handoff succeeds only if the document
 carries everything the next agent needs.
 
-- **Main conversation (Fable 5):** discovery + storyboard — elicitation is
+- **Main conversation:** discovery + storyboard — elicitation is
   dialogue; personas frame the questioning, one conversation.
-- **Fresh context (Opus):** execution-plan synthesis and build — inherit ONLY
-  the artifacts. The model/session switch IS the handoff.
+- **Fresh context:** execution-plan synthesis and build — inherit ONLY
+  the artifacts. The session switch IS the handoff.
 - **QA is always a separate context** that did not author the code — an author
   reviewing its own work rubber-stamps (role bleed). QA reads artifacts +
   render and judges.
@@ -135,7 +135,7 @@ match reality before any new work. The ladder is authoritative:
   full-res only at QA.
 - **Right-size.** A 15s single-scene ask doesn't need the method — say so and
   work under klik-anim (+ klik-cam) alone. Short videos compress the board, never skip it.
-- **Model split:** planning phases on **Fable 5**; build on **Opus** — say so
+- **Session split:** plan in one session, build in a fresh one — say so
   at the plan gate, with the plan's token estimate (band, excludes iterations).
 - **Session limits:** for ~30s+ videos the user WILL hit limits a few times —
   warn at discovery start; artifacts + PROGRESS.md make resume lossless.
