@@ -38,11 +38,9 @@ For a cached drill or freshness check, set `ORIGINAL_TOPIC` to the exact topic f
 
 When the user wants a prompt, write a **single, highly-tailored prompt** using your research expertise.
 
-### CRITICAL: Match the FORMAT the research recommends
+### Match the format the research recommends
 
-**If research says to use a specific prompt FORMAT, YOU MUST USE THAT FORMAT.**
-
-**ANTI-PATTERN**: Research says "use JSON prompts with device specs" but you write plain prose. This defeats the entire purpose of the research.
+If the research says to use a specific prompt format, use it. For example, if it says "use JSON prompts with device specs", write JSON, not plain prose.
 
 ### Quality Checklist (run before delivering):
 - [ ] **FORMAT MATCHES RESEARCH** - If research said JSON/structured/etc, prompt IS that format

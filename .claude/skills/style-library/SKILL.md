@@ -3,7 +3,7 @@ name: style-library
 description: Select, customize, or extend the project's reusable motion-graphics card library and style templates. Use for choosing a visual style, adding a card, building a new style pack, or reusing a template in a HyperFrames video.
 ---
 
-> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/` e `docs/` citados aqui ficam em `video/herk-edit-kit/` deste repositório.
+> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/`, `docs/`, `MOTION_PHILOSOPHY.md` e `video-projects/` citados aqui ficam em `video/herk-edit-kit/` deste repositório; rode os comandos `npm run` a partir dessa pasta.
 
 
 # Reuse the style library

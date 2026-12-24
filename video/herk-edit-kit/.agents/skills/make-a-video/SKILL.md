@@ -241,7 +241,6 @@ Full preflight + pre-delivery checklist: `Read: references/build-checklist.md`
 - **DO NOT ask the user for assets** before inventorying their workspace.
 - **DO NOT skip the `tl.to({}, { duration: SLOT_DURATION }, 0)` anchor tween** at the end of every sub-composition timeline. MOTION_PHILOSOPHY Law 11.
 - **DO NOT use `Math.random()` / `Date.now()`** inside render logic. Seeded hashes only.
-- **DO NOT add `class="clip"` to `<video>` tags.** It breaks them.
 - **DO NOT impose a brand on the user.** Ask first; fall back to MOTION_PHILOSOPHY defaults only when they explicitly decline.
 
 ---

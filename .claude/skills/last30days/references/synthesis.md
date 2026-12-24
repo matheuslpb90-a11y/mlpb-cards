@@ -76,7 +76,7 @@ For product comparison queries, WebSearch supplements (blog comparisons, review 
 
 ## FIRST: Internalize the Research
 
-**CRITICAL: Ground your synthesis in the ACTUAL research content, not your pre-existing knowledge.**
+Ground your synthesis in the research content, not your pre-existing knowledge.
 
 Read the research output carefully. Pay attention to:
 - **Exact product/tool names** mentioned (e.g., if research mentions "ClawdBot" or "@clawdbot", that's a DIFFERENT product than "Claude Code" - don't conflate them)

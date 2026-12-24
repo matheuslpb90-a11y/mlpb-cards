@@ -135,10 +135,10 @@ HyperFrames の時間単位は **秒**（GSAP の position パラメータ）で
 
 | タイミング | 読むもの |
 |---|---|
-| HTML を書く前 | `/hyperframes-core`（`references/minimal-composition.md`, `determinism-rules.md`, `composition-patterns.md`, 音声を置くなら `variables-and-media.md`） |
-| モーションを書く前 | `/hyperframes-animation`（`rules-index.md` / `blueprints-index.md` から該当レシピ、`adapters/gsap*.md`、`techniques.md` の Canvas 節、`references/motion-blur.md`） |
-| カメラ・3D・マスク・SVG モーフ | `/hyperframes-keyframes` |
-| フォント選定 | `/hyperframes-creative` → `references/typography.md` |
+| HTML を書く前 | `/hyperframes`（`references/format.md`、音声を置くなら `references/sound.md`） |
+| モーションを書く前 | `/hyperframes`（`references/motion.md`） |
+| カメラ・3D・マスク・SVG モーフ | `/hyperframes`（`references/motion.md`） |
+| フォント選定 | `/hyperframes`（`references/look.md`、埋め込みは `references/format.md` の Fonts 節） |
 | 名前のある見た目（glitch, grain, CRT, confetti 等）を作る前 | `npx hyperframes catalog --query "<look>" --json` で registry を検索（`/hyperframes-registry`） |
 | check / snapshot / render | `/hyperframes-cli` |
 
@@ -190,7 +190,6 @@ HyperFrames の必須ルール（違反すると lint エラーまたは無言�
 
 **Typography / UI** — CSS transform を GSAP で
 `x` / `y` / `xPercent` / `scale` / `rotation` / `skewX` / `clipPath` / `filter` / `letterSpacing`
-文字分解は `/hyperframes-animation` → `adapters/animate-text.md` を参照。
 
 **Lines / Graphs / Diagrams** — SVG
 `path` / `strokeDasharray` / `strokeDashoffset`（長さは `getTotalLength()`）/ `mask` / `clipPath`。`rules/svg-path-draw.md`, `rules/stat-bars-and-fills.md` 等。
@@ -228,9 +227,9 @@ Kick / Hi-hat / Click / Impact / Rise / Noise / Sub bass / UI beep などをプ�
 
 - `<audio>` には **必ず `id`**（無いとミックスされず無音になる）。`crossorigin` 属性は付けない。
 - `play()` / シークをコードから呼ばない（再生は HyperFrames が所有）。
-- フェード・ダッキングは `data-automation` の volume レーン（`/hyperframes-audio`）。
+- フェード・ダッキングは `data-automation` の volume レーン（`/hyperframes` の `references/sound.md`）。
 
-ユーザーが音声（ナレーション・キャラクターボイス等）を用意している場合は、それを主役に据え、生成BGM/SFXはボイスを邪魔しない音量・帯域でミックスし（`/hyperframes-audio` の carve を使う）、ボイスの発話タイミングを映像のキーポイントと同期させます。
+ユーザーが音声（ナレーション・キャラクターボイス等）を用意している場合は、それを主役に据え、生成BGM/SFXはボイスを邪魔しない音量・帯域でミックスし（`/media-use` の `references/mixing.md` の carve を使う）、ボイスの発話タイミングを映像のキーポイントと同期させます。
 
 # BPM / FRAME SYNC
 
@@ -391,7 +390,7 @@ npx hyperframes render --fps 60 --quality delivery --output out/reel.mp4       #
 1. コンセプト（コンセプトの切り口を 1 文で）
 2. デザインシステム（`DESIGN.md`）
 3. `DURATION_SEC` 秒のタイムライン（秒・拍・フレーム番号で記述。例：`b(8) = 4.0s = f240`）
-4. モーション設計（各シーンが `/hyperframes-animation` のどの blueprint / rule を組み合わせるかを名前で明記）
+4. モーション設計（各シーンの動き・イージング・トランジションを具体的に明記）
 5. サウンド設計
 6. HyperFrames 実装（`init` → `DESIGN.md` → `generate-audio.mjs` → HTML/JS）
 7. 検証：`npx hyperframes lint`（初回・構造変更後）→ 最終ゲート `npx hyperframes check`（lint / runtime / layout / motion / contrast が 0 findings になるまで修正）

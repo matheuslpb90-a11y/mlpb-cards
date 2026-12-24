@@ -6,7 +6,6 @@ metadata:
   version: "3.0.0"
   author: "Motion Dev Standards"
   tags: ["motion", "framer-motion", "animation", "react", "nextjs", "svelte", "astro", "gestures", "scroll", "parallax", "microinteractions", "spring-physics", "layout-animations"]
-  min_claude_version: "3.5"
   created: "2025-11-07"
   updated: "2025-11-08"
   optimization: "Research-backed: imperative language, few-shot (3 examples), layered complexity, progressive loading"

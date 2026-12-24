@@ -9,8 +9,7 @@ rendering, transcript-driven cuts, and reusable motion graphics.
 Claude Code uses `.claude/skills/`. Codex uses the generated `.agents/skills/`.
 Edit canonical skills in `.claude/skills/`, then run `npm run sync:skills`.
 Use `$edit-video` in Codex, `/edit-video` in Claude Code, or natural language.
-Model and permission choices belong to the user; `.codex/config.toml` only adds
-document loading defaults. Work locally unless the user requests subagents.
+Model and permission choices belong to the user. Work locally unless the user requests subagents.
 
 ## Start and route
 
@@ -22,7 +21,7 @@ For one stage, load the matching local skill:
 | --- | --- |
 | Reels, Shorts, and short advertisements | `short-form-edit` |
 | Motion-design showreels and brand reels cut to music | `motion-showreel` |
-| Existing May Shorts example maintenance | `short-form-video` |
+| Face-mode shorts in the older May Shorts style | `short-form-video` |
 | New motion-graphics video from a brief | `make-a-video` |
 | Website-inspired compositions | `website-to-hyperframes` |
 | Full raw-video edit | `edit-video` |
@@ -52,9 +51,8 @@ See `style-templates/README.md` for whole-scene templates.
 
 Preserve raw files. Use a new output filename for each editing stage. Archive
 obsolete work. Video projects, personal footage, transcripts, credentials, and
-renders are gitignored. The 12 already-published projects are retained as teaching examples; new private
-projects stay ignored. Do not treat existing public examples as permission to add
-new personal footage. Never print secrets or copy private media into library examples.
+renders are gitignored. The upstream teaching projects are not in this copy. Do not
+commit personal footage. Never print secrets or copy private media into library examples.
 
 ## Editing and timing
 
@@ -74,7 +72,7 @@ input or use an empty cuts list. Never mix original timestamps with edited foota
 Load the relevant skills before changing HTML. Root compositions use a visible
 div with id, data-composition-id, data-start, duration, width, and height. Timed
 elements carry data-start, data-duration, and data-track-index; same-track clips
-must not overlap. Visible timed divs use class="clip"; videos do not.
+must not overlap. Visible timed divs use class="clip"; it is optional on videos.
 Mute videos and use sibling audio for the mix. Animate a non-timed video wrapper.
 Register one synchronous paused GSAP timeline per composition in window.__timelines
 using its exact composition ID. Keep finite timelines and explicit durations.

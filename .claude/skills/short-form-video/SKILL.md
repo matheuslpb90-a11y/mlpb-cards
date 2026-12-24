@@ -3,7 +3,7 @@ name: short-form-video
 description: Maintain the existing May Shorts teaching compositions using their legacy face-mode, scene-overlay, and karaoke-caption patterns. Use only when working on those examples or explicitly requesting this legacy scaffold. For new reels, Shorts, or short advertisements, use short-form-edit.
 ---
 
-> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/` e `docs/` citados aqui ficam em `video/herk-edit-kit/` deste repositório.
+> Nota de instalação (MLPB): os caminhos `scripts/`, `style-library/`, `style-templates/`, `docs/`, `MOTION_PHILOSOPHY.md` e `video-projects/` citados aqui ficam em `video/herk-edit-kit/` deste repositório; rode os comandos `npm run` a partir dessa pasta.
 
 
 # Short-Form Vertical Video (Hyperframes)
@@ -43,7 +43,7 @@ index.html (root, 1080x1920, data-composition-id="main")
 
 - `data-duration` is identical across root, ambient-bg, seam-treatment, face-video, face-audio, captions. Only scene overlays change over time.
 - `<audio>` for the face is a SEPARATE element (mixer needs it), never use the video's own audio track.
-- `class="clip"` goes on timed divs — NEVER on `<video>` or `<audio>`.
+- `class="clip"` goes on timed divs. On `<video>` it is optional; `<audio>` does not need it.
 
 ## Face-mode choreography (the signature move of short-form)
 
@@ -311,23 +311,9 @@ For scenes 3–5 of a 15–20s short (the "middle grind" where attention drops t
 
 **Rule:** pure typography-plus-icon scenes feel like slides. Data-feel scenes feel like evidence. When a middle scene feels bland, replace the decoration with something that reads as *information*: a small number ticking up, a bar filling, a chart stroking in, a grid flashing in sequence.
 
-## Reference compositions
-
-- `video-projects/may-shorts-19/` — the canonical short-form example (18.84s, 1080x1920, 7 scenes, face-mode choreography, karaoke captions with shift(), ambient bg + seam treatment). Read `index.html` and any `compositions/scene*.html` before authoring a new short.
-- `video-projects/may-shorts-18/` — secondary reference with the 4 lessons above baked in: BOTTOM scale=0.75, KILLED stamp timed after CHATGPT reveal, scene-1→2 fluid fade, scene 4 data-dashboard "THE PATTERN" grid.
-
 ## Related skills (invoke in addition)
 
 - `/hyperframes` — framework rules (always first)
 - `/hyperframes-cli` — CLI commands (init, lint, preview, render)
 - `/gsap` — animation library reference
 - `/hyperframes-registry` — installing transition blocks
-- `/seedance-loop-prompt` — if the short needs an AI-generated looping background video
-
-## Memory pointers (relevant feedback entries)
-
-- `feedback_short_form_principles.md` — the 10 rules, full rationale
-- `feedback_contrast_technique.md` — glow localization + text-shadow halos + brightening dim text
-- `feedback_techy_background_layers.md` — 6-layer control-room background stack
-- `feedback_visual_verification.md` — the verification gate
-- `project_ais_brand_specs.md` — if the short is AIS-branded (hex codes, fonts, logo glow)

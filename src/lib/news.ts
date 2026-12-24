@@ -142,7 +142,7 @@ async function pickWithClaude(cands: Candidate[], max: number, recent: string[])
     .join("\n");
   const res = await client.beta.messages.parse({
     model: "claude-opus-5-5",
-    max_tokens: 4000,
+    max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "low", format: betaZodOutputFormat(Schema) },
@@ -154,7 +154,8 @@ async function pickWithClaude(cands: Candidate[], max: number, recent: string[])
       },
     ],
   });
-  if (res.stop_reason === "refusal" || !res.parsed_output) return [];
+  // Sem resposta válida (recusa ou corte) é falha, não "nada relevante": pickNews cai para as brasileiras.
+  if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error(`Claude sem resposta válida (${res.stop_reason})`);
   const used = new Set<number>();
   return res.parsed_output.noticias
     .filter((n) => n.index >= 0 && n.index < cands.length && !used.has(n.index) && used.add(n.index) && n.titulo.trim())

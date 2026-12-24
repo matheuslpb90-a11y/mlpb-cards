@@ -22,7 +22,7 @@ opacity-only fades, simultaneous entrances, flat colors, and no texture. That is
 5. **Five-layer stack in every scene**, bottom to top: background mesh → assets →
    graphics/type → color grade → grain + vignette. Never a flat solid background.
 6. **Every still image gets Ken Burns** (slow scale 1→1.08 + pan). Every video asset
-   uses `<OffthreadVideo>`, never `<Video>`.
+   uses `<Video>` from `@remotion/media`.
 7. **Idle elements breathe**: anything on screen >2s gets sin-wave micro-motion.
 8. **All timing derives from `fps`** via `useVideoConfig()`. No magic frame numbers.
 9. **One theme object** at the top of the project (colors, easings, spring presets,
@@ -43,6 +43,7 @@ and refactor violations of the rules above before adding features.
 New project:
 ```bash
 npm install remotion @remotion/cli react react-dom
+npx remotion add @remotion/media # if the project uses video or audio files
 # optional: @remotion/transitions @remotion/motion-blur @remotion/google-fonts
 ```
 Copy `assets/theme.ts` from this skill into `src/theme.ts` and adjust the palette to
@@ -104,7 +105,7 @@ Then run the final checklist at the bottom of `references/design-rules.md`.
 ### Editing the user's existing footage
 To enhance an existing mp4 (captions, grade, intro/outro) rather than build from
 scratch: put the file in `public/`, render it as the asset layer with
-`<OffthreadVideo src={staticFile("clip.mp4")} />`, set composition duration from the
+`<Video src={staticFile("clip.mp4")} />` from `@remotion/media`, set composition duration from the
 clip length, and stack graphics/grade/grain above it. Get the clip's duration and fps
 with `ffprobe` before setting up the composition. For word-synced captions over
 speech, see the captions section of `references/motion-patterns.md`.
