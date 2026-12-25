@@ -100,3 +100,29 @@ export async function findCardByNumber(setId: string, typed: string): Promise<Fo
   const c = s.cards.find((x) => (Number.isFinite(num) && /^\d+$/.test(x.localId) ? Number(x.localId) === num : x.localId.toUpperCase() === n));
   return c ? { cardId: c.tcgdexId, setId: s.id, number: c.number, name: c.name, image: c.image } : null;
 }
+
+/** Cartas de todas as coleções pelo número impresso: "25" (todas com nº 25) ou "025/165" (só coleções de 165 cartas). */
+export async function searchCardsByNumber(typed: string): Promise<FoundCard[]> {
+  const [rawN, rawTotal] = typed.split("/").map((x) => x.trim().toUpperCase());
+  if (!rawN || !/^[A-Z0-9-]{1,10}$/.test(rawN)) return [];
+  const total = rawTotal && /^\d+$/.test(rawTotal) ? Number(rawTotal) : 0;
+  const num = /^\d+$/.test(rawN) ? Number(rawN) : NaN;
+  const [list, sets] = await Promise.all([
+    get<{ id: string; localId: string; name: string; image?: string }[]>(`/en/cards?localId=${encodeURIComponent(rawN)}`),
+    listSets().catch(() => [] as TcgSet[]),
+  ]);
+  const order = new Map(sets.map((s, i) => [s.id, i])); // mais novas primeiro
+  const official = new Map(sets.map((s) => [s.id, s.official]));
+  return list
+    .filter((c) => (Number.isFinite(num) && /^\d+$/.test(c.localId) ? Number(c.localId) === num : c.localId.toUpperCase() === rawN))
+    .map((c) => ({ c, setId: setOf(c.id) }))
+    .filter(({ setId }) => !total || official.get(setId) === total)
+    .sort((a, b) => (order.get(a.setId) ?? 1e6) - (order.get(b.setId) ?? 1e6))
+    .slice(0, 60)
+    .map(({ c, setId }) => {
+      const off = official.get(setId) ?? 0;
+      const w = Math.max(3, String(off).length);
+      const number = off && /^\d+$/.test(c.localId) ? `${c.localId.padStart(w, "0")}/${String(off).padStart(w, "0")}` : c.localId;
+      return { cardId: c.id, setId, number, name: c.name, image: c.image ? `${c.image}/low.webp` : "" };
+    });
+}

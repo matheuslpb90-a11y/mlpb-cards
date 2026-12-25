@@ -66,9 +66,12 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
     setMsg("");
     setFound([]);
     start(async () => {
-      const r = await findCardsAction(mode === "numero" ? { setId, number } : { name });
+      const r = await findCardsAction(mode === "numero" ? { setId: setId || undefined, number } : { name });
       if (r.error) setMsg(r.error);
-      else setFound(r.cards ?? []);
+      else {
+        setFound(r.cards ?? []);
+        if ((r.cards?.length ?? 0) >= 60) setMsg("Muitas cartas com esse número. Digite também o total (ex.: 025/165) ou escolha a coleção.");
+      }
     });
   }
   function bump(c: FoundCard | Entry, delta: 1 | -1) {
@@ -83,7 +86,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
       });
       if (delta === 1) {
         setMsg(`✅ ${c.name} (${c.number}) adicionada. Agora você tem ${qty}.`);
-        if (mode === "numero") {
+        if (mode === "numero" && setId) {
           setFound([]);
           setNumber("");
           numRef.current?.focus();
@@ -115,7 +118,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
           <div className="flex gap-1 text-sm">
             {(["numero", "nome"] as const).map((m) => (
               <button key={m} type="button" onClick={() => { setMode(m); setFound([]); setMsg(""); }} className={`rounded-full px-3 py-1 ${mode === m ? "bg-brand text-white" : "bg-slate-100"}`}>
-                {m === "numero" ? "Coleção + número" : "Nome"}
+                {m === "numero" ? "Número" : "Nome"}
               </button>
             ))}
           </div>
@@ -123,8 +126,9 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); search(); }}>
           {mode === "numero" ? (
             <>
-              <div className="relative min-w-[220px] flex-1">
-                <input className="input w-full" placeholder="Coleção (nome ou sigla: 151, SVI, PAF…)" value={setQuery} onChange={(e) => { setSetQuery(e.target.value); setSetId(""); }} />
+              <input ref={numRef} className="input w-40" placeholder="Nº (ex.: 025/165)" value={number} onChange={(e) => setNumber(e.target.value)} />
+              <div className="relative min-w-[200px] flex-1">
+                <input className="input w-full" placeholder="Coleção (opcional: 151, SVI, PAF…)" value={setQuery} onChange={(e) => { setSetQuery(e.target.value); setSetId(""); }} />
                 {setMatches.length > 0 && (
                   <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border bg-white shadow-lg">
                     {setMatches.map((s) => (
@@ -137,8 +141,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
                   </ul>
                 )}
               </div>
-              <input ref={numRef} className="input w-32" placeholder="Nº (ex.: 025)" value={number} onChange={(e) => setNumber(e.target.value)} />
-              <button className="btn-primary" disabled={pending || !setId || !number.trim()}>{pending ? "…" : "Buscar"}</button>
+              <button className="btn-primary" disabled={pending || !number.trim()}>{pending ? "…" : "Buscar"}</button>
             </>
           ) : (
             <>
@@ -147,7 +150,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
             </>
           )}
         </form>
-        {mode === "numero" && <p className="text-xs text-slate-500">Dica: escolha a coleção uma vez e vá digitando só os números, um atrás do outro (Enter busca).</p>}
+        {mode === "numero" && <p className="text-xs text-slate-500">Digite só o número impresso na carta (ex.: 025/165) — o “/165” já mostra só as coleções com 165 cartas. Se escolher a coleção, vem a carta exata; ela fica escolhida e você vai digitando só os números (Enter busca).</p>}
         {msg && <p className="text-sm">{msg}</p>}
         {found.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

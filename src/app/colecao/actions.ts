@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { findCardByNumber, searchCardsByName, type FoundCard } from "@/lib/tcgdex-sets";
+import { findCardByNumber, searchCardsByName, searchCardsByNumber, type FoundCard } from "@/lib/tcgdex-sets";
 
 type CardRef = { setId: string; cardId: string; number: string; name: string; image: string };
 
@@ -56,6 +56,10 @@ export async function findCardsAction(q: { setId?: string; number?: string; name
       if (!/^[\w.-]{1,40}$/.test(q.setId)) return { error: "Coleção inválida." };
       const c = await findCardByNumber(q.setId, q.number.slice(0, 20));
       return c ? { cards: [c] } : { error: `Não achei a carta nº ${q.number} nessa coleção.` };
+    }
+    if (q.number) {
+      const cards = await searchCardsByNumber(q.number.slice(0, 20));
+      return cards.length ? { cards } : { error: `Nenhuma carta com o nº ${q.number}. Confira o número (ex.: 025/165).` };
     }
     if (q.name) {
       const cards = await searchCardsByName(q.name);
