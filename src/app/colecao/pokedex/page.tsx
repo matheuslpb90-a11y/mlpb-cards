@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { listAsianSets, listSets } from "@/lib/tcgdex-sets";
+import { fillMissingImages, listAsianSets, listSets } from "@/lib/tcgdex-sets";
 import { aliases } from "@/lib/pokedex";
 import { PokedexBoard } from "./PokedexBoard";
 
@@ -19,6 +19,17 @@ export default async function MyPokedexPage() {
     aliases().catch(() => ({})),
     user ? db.collectionEntry.findMany({ where: { userId: user.id, qty: { gt: 0 } }, select: { cardId: true, setId: true, number: true, name: true, image: true, qty: true } }) : Promise.resolve([]),
   ]);
+  // cartas salvas antes sem foto: busca a imagem agora e guarda
+  const missing = entries.filter((e) => !e.image);
+  if (user && missing.length) {
+    const fixed = await fillMissingImages(missing, 20).catch(() => missing);
+    for (const f of fixed) {
+      if (!f.image) continue;
+      await db.collectionEntry.updateMany({ where: { userId: user.id, cardId: f.cardId }, data: { image: f.image.slice(0, 300) } }).catch(() => {});
+      const e = entries.find((x) => x.cardId === f.cardId);
+      if (e) e.image = f.image;
+    }
+  }
   return (
     <div className="space-y-5">
       <Link href="/colecao" className="text-sm text-brand hover:underline">← Minha coleção</Link>

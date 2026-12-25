@@ -17,6 +17,8 @@ const securityHeaders = [
 
 const nextConfig = {
   poweredByHeader: false,
+  // imagens oficiais de cartas japonesas (pokemon-card.com) são reduzidas pelo próprio site antes de chegar ao cliente
+  images: { remotePatterns: [{ protocol: "https", hostname: "www.pokemon-card.com", pathname: "/assets/images/card_images/**" }] },
   // fotos enviadas pelo painel (já reduzidas no navegador) passam por server actions
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async headers() {

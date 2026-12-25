@@ -189,7 +189,7 @@ export async function searchCardsByNumber(typed: string): Promise<FoundCard[]> {
       .filter((h) => !total || official.get(h.setId) === total),
   ).sort((a, b) => (order.get(a.setId) ?? 1e6) - (order.get(b.setId) ?? 1e6));
   const asianCards = await Promise.all(hits.slice(0, total ? 30 : 20).map((h) => asianCard(h.l, h.c, official.get(h.setId) ?? 0)));
-  return total ? [...asianCards, ...en].slice(0, 60) : [...en.slice(0, 40), ...asianCards];
+  return fillMissingImages(total ? [...asianCards, ...en].slice(0, 60) : [...en.slice(0, 40), ...asianCards]);
 }
 
 export async function searchCardsByName(name: string): Promise<FoundCard[]> {
@@ -201,7 +201,7 @@ export async function searchCardsByName(name: string): Promise<FoundCard[]> {
   ]);
   const official = new Map(sets.map((x) => [x.id, x.official]));
   const asianCards = await Promise.all(asian.flat().slice(0, 60).map(({ l, c, d }) => asianCard(l, c, official.get(`${l}-${setOf(c.id)}`) ?? 0, d)));
-  return [...en.slice(0, 60), ...asianCards];
+  return [...en.slice(0, 60), ...(await fillMissingImages(asianCards, 24))];
 }
 
 export async function findCardByNumber(setId: string, typed: string): Promise<FoundCard | null> {
@@ -210,5 +210,73 @@ export async function findCardByNumber(setId: string, typed: string): Promise<Fo
   const n = typed.split("/")[0].trim().toUpperCase();
   const s = await get<RawSet & { cards?: Brief[] }>(`/${a.lang}/sets/${encodeURIComponent(a.raw)}`);
   const c = (s.cards ?? []).find((x) => sameNumber(x.localId, n));
-  return c ? asianCard(a.lang, c, s.cardCount?.official ?? 0) : null;
+  return c ? (await fillMissingImages([await asianCard(a.lang, c, s.cardCount?.official ?? 0)]))[0] : null;
+}
+
+// ---- Imagens que faltam na TCGdex (coleções asiáticas novas) ----
+const OFFICIAL = "https://www.pokemon-card.com";
+type OfficialCard = { cardID: string; cardThumbFile: string; cardNameAltText: string };
+const small = (path: string) => `/_next/image?url=${encodeURIComponent(OFFICIAL + path)}&w=384&q=75`;
+
+async function fetchJson<T>(url: string, revalidate: number): Promise<T> {
+  const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; MLPBCards/1.0)" }, next: { revalidate }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`${r.status}`);
+  return (await r.json()) as T;
+}
+/** Todas as cartas de uma coleção japonesa no banco oficial (guardado por 7 dias). */
+async function officialSet(code: string): Promise<OfficialCard[]> {
+  const out: OfficialCard[] = [];
+  for (let page = 1; page <= 30; page++) {
+    const d = await fetchJson<{ maxPage?: number; cardList?: OfficialCard[] }>(
+      `${OFFICIAL}/card-search/resultAPI.php?keyword=&regulation_sidebar_form=all&pg=${encodeURIComponent(code)}&sm_and_keyword=true&page=${page}`,
+      604800,
+    );
+    out.push(...(d.cardList ?? []));
+    if (page >= (d.maxPage ?? 1)) break;
+  }
+  return out;
+}
+/** Número impresso ("078") na página oficial da carta (guardado por 30 dias). */
+async function officialNumber(cardID: string): Promise<string> {
+  const r = await fetch(`${OFFICIAL}/card-search/details.php/card/${encodeURIComponent(cardID)}/regu/all`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MLPBCards/1.0)" }, next: { revalidate: 2592000 }, signal: AbortSignal.timeout(15000) });
+  const html = r.ok ? await r.text() : "";
+  return html.match(/&nbsp;([A-Za-z0-9-]+)&nbsp;\/&nbsp;/)?.[1] ?? "";
+}
+async function officialImage(code: string, localId: string, jaName: string): Promise<string> {
+  const list = await officialSet(code).catch(() => [] as OfficialCard[]);
+  const cands = list.filter((c) => c.cardNameAltText.replace(/\s/g, "") === jaName.replace(/\s/g, ""));
+  if (cands.length === 1) return small(cands[0].cardThumbFile);
+  for (const c of cands.slice(0, 8)) if (sameNumber(await officialNumber(c.cardID).catch(() => ""), localId.toUpperCase())) return small(c.cardThumbFile);
+  return "";
+}
+async function assetExists(url: string) {
+  const r = await fetch(url, { method: "HEAD", next: { revalidate: 604800 }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return Boolean(r?.ok);
+}
+/** Imagem de uma carta asiática sem foto: arquivo da TCGdex que a API não lista → versão japonesa → banco oficial japonês. */
+async function asianImage(lang: Lang, setRaw: string, localId: string): Promise<string> {
+  const ja = await get<{ name?: string; image?: string }>(`/ja/cards/${encodeURIComponent(`${setRaw}-${localId}`)}`).catch(() => null);
+  if (ja?.image) return `${ja.image}/low.webp`;
+  for (const l of lang === "ja" ? (["ja"] as Lang[]) : [lang, "ja" as Lang]) {
+    const serie = (await get<{ serie?: { id?: string } }>(`/${l}/sets/${encodeURIComponent(setRaw)}`).catch(() => null))?.serie?.id;
+    const url = serie ? `https://assets.tcgdex.net/${l}/${serie}/${setRaw}/${localId}/low.webp` : "";
+    if (url && (await assetExists(url))) return url;
+  }
+  return ja?.name ? officialImage(setRaw, localId, ja.name) : "";
+}
+
+/** Preenche a imagem das cartas que vieram sem foto (até `max`). */
+export async function fillMissingImages<T extends { cardId: string; image: string }>(cards: T[], max = 30): Promise<T[]> {
+  let n = 0;
+  return Promise.all(
+    cards.map(async (c) => {
+      if (c.image || n >= max) return c;
+      const a = splitLang(c.cardId);
+      if (!a) return c;
+      n++;
+      const cut = a.raw.lastIndexOf("-");
+      const image = await asianImage(a.lang, a.raw.slice(0, cut), a.raw.slice(cut + 1)).catch(() => "");
+      return image ? { ...c, image } : c;
+    }),
+  );
 }
