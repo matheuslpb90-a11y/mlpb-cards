@@ -1,6 +1,7 @@
 import "server-only";
 import { codeForSet } from "./set-codes";
 import { pokemonName, dexFromName } from "./pokedex/match";
+import { mypSearch } from "./myp";
 
 // Coleções completas de Pokémon TCG (TCGdex, gratuito): lista de coleções e todas as cartas de uma coleção.
 const API = "https://api.tcgdex.net/v2";
@@ -293,7 +294,7 @@ async function asianImage(lang: Lang, setRaw: string, localId: string): Promise<
 }
 
 /** Preenche a imagem das cartas que vieram sem foto (até `max`). */
-export async function fillMissingImages<T extends { cardId: string; image: string }>(cards: T[], max = 30): Promise<T[]> {
+export async function fillMissingImages<T extends { cardId: string; image: string; name?: string; number?: string }>(cards: T[], max = 30): Promise<T[]> {
   let n = 0;
   return Promise.all(
     cards.map(async (c) => {
@@ -302,8 +303,15 @@ export async function fillMissingImages<T extends { cardId: string; image: strin
       if (!a) {
         if (/^(man|myp)-/.test(c.cardId)) return c;
         n++;
-        const en = await get<{ image?: string }>(`/en/cards/${encodeURIComponent(c.cardId)}`).catch(() => null);
-        return en?.image ? { ...c, image: `${en.image}/low.webp` } : c;
+        const en = await get<{ image?: string; name?: string; set?: { name?: string } }>(`/en/cards/${encodeURIComponent(c.cardId)}`).catch(() => null);
+        if (en?.image) return { ...c, image: `${en.image}/low.webp` };
+        // mesmo código de coleção na pokemontcg.io (ex.: swsh9tg/TG19, svp/212)
+        const set = setOf(c.cardId);
+        const num = c.cardId.slice(set.length + 1).replace(/^0+(?=\d)/, "");
+        const direct = `https://images.pokemontcg.io/${set}/${num}.png`;
+        if (set && num && (await assetExists(direct).catch(() => false))) return { ...c, image: direct };
+        const image = await englishImage(en?.name || (c.name ?? "").split(" (")[0], c.number ?? "", en?.set?.name ?? "").catch(() => "");
+        return image ? { ...c, image } : c;
       }
       n++;
       const cut = a.raw.lastIndexOf("-");
@@ -311,4 +319,19 @@ export async function fillMissingImages<T extends { cardId: string; image: strin
       return image ? { ...c, image } : c;
     }),
   );
+}
+
+const numOnly = (n: string) => (n.split("/")[0].match(/(\d+)/)?.[1] ?? n).replace(/^0+/, "");
+/** Carta em inglês sem foto na TCGdex: tenta a pokemontcg.io e depois a MYP Cards (nome + número). */
+async function englishImage(name: string, number: string, setName: string): Promise<string> {
+  const n = numOnly(number);
+  const q = `name:"${name.replace(/"/g, "")}" number:${/^\d+$/.test(n) ? n : number.split("/")[0]}`;
+  const r = await fetchJson<{ data?: { set?: { name?: string }; images?: { small?: string } }[] }>(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&select=set,images`, 604800).catch(() => ({ data: [] }));
+  const list = (r.data ?? []).filter((x) => x.images?.small);
+  const pick = list.find((x) => setName && x.set?.name?.toLowerCase() === setName.toLowerCase()) ?? (list.length === 1 ? list[0] : undefined);
+  if (pick?.images?.small) return pick.images.small;
+  const myp = (await mypSearch(name).catch(() => [])).filter((x) => x.imageUrl && numOnly(x.number) === n);
+  const promo = /promo/i.test(setName);
+  const m = myp.find((x) => promo && /promo|svp|swshp|smp|xyp|bwp|mep/i.test(`${x.setName} ${x.code}`)) ?? myp.find((x) => setName && x.setName.toLowerCase().includes(setName.toLowerCase())) ?? (myp.length === 1 ? myp[0] : undefined);
+  return m?.imageUrl ?? "";
 }
