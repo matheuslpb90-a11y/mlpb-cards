@@ -55,6 +55,11 @@ export default async function PokedexPage() {
 
   return (
     <div className="space-y-5">
+      <Link href="/colecao/pokedex" className="card flex items-center gap-3 border-brand/50 p-3 text-sm hover:border-brand">
+        <span className="text-2xl">📕</span>
+        <span className="flex-1">Esta é a Pokédex do <strong>evento da loja</strong> (conta as compras na MLPB). Para catalogar <strong>todas as cartas que você já tem</strong>, use a <strong>Minha Pokédex</strong>.</span>
+        <span className="text-brand">→</span>
+      </Link>
       {!ev.public && <p className="rounded bg-amber-950/50 p-2 text-center text-sm text-amber-200">🔒 Modo teste — só admins veem esta página. Ative “Público” em Painel → Pokédex.</p>}
       <div className="flex flex-wrap items-end gap-3">
         <h1 className="text-3xl font-black">📕 {ev.title}</h1>
