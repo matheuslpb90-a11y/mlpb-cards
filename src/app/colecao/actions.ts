@@ -121,7 +121,14 @@ async function mypByPrinted(typed: string): Promise<(FoundCard & { edition: stri
   const tries = [...new Set(tot ? [`${p3(n)}/${p3(tot)}`, `${n}/${tot}`] : [p3(n), n])];
   for (const x of tries) {
     const c = await mypByCode(`pokemon_${code.toLowerCase()}_${x}`);
-    if (c?.imageUrl) return [mypToFound(c)];
+    if (!c) continue;
+    const f = mypToFound(c);
+    if (!f.image) {
+      const dex = dexFromName(c.nameEn || c.name)[0];
+      if (!dex) continue;
+      f.image = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png`;
+    }
+    return [f];
   }
   return [];
 }
