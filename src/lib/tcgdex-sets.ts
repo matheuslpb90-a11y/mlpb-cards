@@ -85,11 +85,17 @@ const setOf = (cardId: string) => cardId.slice(0, cardId.lastIndexOf("-"));
 async function searchCardsByNameEn(name: string): Promise<FoundCard[]> {
   const q = name.trim().slice(0, 40);
   if (q.length < 2) return [];
-  const list = await get<{ id: string; localId: string; name: string; image?: string }[]>(
-    `/en/cards?name=${encodeURIComponent(q)}&pagination:page=1&pagination:itemsPerPage=60`,
-    3600,
-  );
-  return list.map((c) => ({ cardId: c.id, setId: setOf(c.id), number: c.localId, name: c.name, image: c.image ? `${c.image}/low.webp` : "" }));
+  const [list, sets] = await Promise.all([
+    get<{ id: string; localId: string; name: string; image?: string }[]>(`/en/cards?name=${encodeURIComponent(q)}`, 3600),
+    listSets().catch(() => [] as TcgSet[]),
+  ]);
+  const order = new Map(sets.map((x, i) => [x.id, i])); // mais novas primeiro
+  const official = new Map(sets.map((x) => [x.id, x.official]));
+  return list
+    .sort((a, b) => (order.get(setOf(a.id)) ?? 1e6) - (order.get(setOf(b.id)) ?? 1e6))
+    .slice(0, 120)
+    .map((c) => ({ ...c, localId: /^\d+$/.test(c.localId) && official.get(setOf(c.id)) ? `${c.localId.padStart(Math.max(3, String(official.get(setOf(c.id))).length), "0")}/${String(official.get(setOf(c.id))).padStart(3, "0")}` : c.localId }))
+    .map((c) => ({ cardId: c.id, setId: setOf(c.id), number: c.localId, name: c.name, image: c.image ? `${c.image}/low.webp` : "" }));
 }
 
 /** Uma carta pela coleção e pelo número impresso ("25", "025/165", "TG05"). */
@@ -220,8 +226,9 @@ export async function searchCardsByName(name: string): Promise<FoundCard[]> {
     ...ASIAN.flatMap((l) => dex.map((d) => get<Brief[]>(`/${l}/cards?dexId=eq:${d}`).then((list) => list.map((c) => ({ l, c, d }))).catch(() => []))),
   ]);
   const official = new Map(sets.map((x) => [x.id, x.official]));
-  const asianCards = await Promise.all(asian.flat().slice(0, 60).map(({ l, c, d }) => asianCard(l, c, official.get(`${l}-${setOf(c.id)}`) ?? 0, d)));
-  return [...en.slice(0, 60), ...(await fillMissingImages(asianCards, 24))];
+  const aOrder = new Map(sets.map((x, i) => [x.id, i]));
+  const asianCards = await Promise.all(asian.flat().sort((x, y) => (aOrder.get(`${x.l}-${setOf(x.c.id)}`) ?? 1e6) - (aOrder.get(`${y.l}-${setOf(y.c.id)}`) ?? 1e6)).slice(0, 60).map(({ l, c, d }) => asianCard(l, c, official.get(`${l}-${setOf(c.id)}`) ?? 0, d)));
+  return [...(await fillMissingImages(en.slice(0, 120), 20)), ...(await fillMissingImages(asianCards, 24))];
 }
 
 export async function findCardByNumber(setId: string, typed: string): Promise<FoundCard | null> {
