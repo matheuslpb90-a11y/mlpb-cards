@@ -9,7 +9,6 @@ Used by `/make-a-video` Gates 7 and 8. Run before any render and before telling 
 - [ ] Root `<div>` in `index.html` has `id`, `data-composition-id`, `data-start="0"`, `data-width`, `data-height`
 - [ ] Every sub-composition `.html` has a root `<div>` with `data-composition-id`, `data-start`, `data-duration`
 - [ ] Every timed visible element has `class="clip"`, `data-start`, `data-duration`, `data-track-index`
-- [ ] NO `class="clip"` on `<video>` tags
 - [ ] `<video>` elements are `muted`; audio lives in sibling `<audio>` elements
 - [ ] Same-track clips never overlap (different `data-track-index` for overlapping elements)
 - [ ] Every GSAP timeline ends with `tl.to({}, { duration: SLOT_DURATION }, 0)`

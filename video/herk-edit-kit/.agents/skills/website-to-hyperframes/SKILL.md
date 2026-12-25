@@ -83,9 +83,9 @@ Build each composition following the storyboard. After each one: self-review for
 
 **Read:** [references/step-7-validate.md](references/step-7-validate.md)
 
-Lint, validate, preview. Create a HANDOFF.md for multi-session continuity.
+Lint, check, preview. Create a HANDOFF.md for multi-session continuity.
 
-**Gate:** `npx hyperframes lint` and `npx hyperframes validate` pass with zero errors.
+**Gate:** `npx hyperframes lint` and `npx hyperframes check` pass with zero errors.
 
 ---
 

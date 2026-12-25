@@ -276,27 +276,27 @@ When no `visual-style.md` or animation direction is provided, follow [house-styl
 
 ## Output Checklist
 
-- [ ] `npx hyperframes lint` and `npx hyperframes validate` both pass
-- [ ] Contrast warnings addressed (see Quality Checks below)
+- [ ] `npx hyperframes lint` and `npx hyperframes check` both pass
+- [ ] Contrast findings addressed (see Quality Checks below)
 - [ ] Animation choreography verified (see Quality Checks below)
 
 ## Quality Checks
 
 ### Contrast
 
-`hyperframes validate` runs a WCAG contrast audit by default. It seeks to 5 timestamps, screenshots the page, samples background pixels behind every text element, and computes contrast ratios. Failures appear as warnings:
+`hyperframes check` runs a WCAG contrast audit by default. It seeks to 5 timestamps, screenshots the page, samples background pixels behind every text element, and computes contrast ratios. Failures are reported like this:
 
 ```
-⚠ WCAG AA contrast warnings (3):
+WCAG AA contrast (3):
   · .subtitle "secondary text" — 2.67:1 (need 4.5:1, t=5.3s)
 ```
 
-If warnings appear:
+If any appear:
 
 - On dark backgrounds: brighten the failing color until it clears 4.5:1 (normal text) or 3:1 (large text, 24px+ or 19px+ bold)
 - On light backgrounds: darken it
 - Stay within the palette family — don't invent a new color, adjust the existing one
-- Re-run `hyperframes validate` until clean
+- Re-run `hyperframes check` until clean
 
 Use `--no-contrast` to skip if iterating rapidly and you'll check later.
 

@@ -4,7 +4,7 @@ Two personas, two contexts, on purpose: the **Animator** builds; **QA judges
 in a fresh context that did not author the code** — an author reviewing its
 own work rubber-stamps.
 
-## Stage 4 — Build (persona: Animator, on Opus)
+## Stage 4 — Build (persona: Animator, fresh context)
 
 You inherit ONLY: the execution plan + SSOT + storyboard/boards + ref library
 + klik-anim (+ klik-cam if the camera dial > 1) + PROGRESS.md. Read them in

@@ -21,8 +21,7 @@ order: `<project>_animation_SSOT.md` → `<project>_storyboard.html` (and
 2. **Verbatim rule.** Copy, scene descriptions and transition specs below are
    carried over from the approved artifacts word-for-word. Do not improve,
    reinterpret, or add. Ambiguity → ask, don't invent.
-3. **Recommend the user runs this phase on Opus** (planning happened on
-   Fable 5). Estimated build spend: **~<N>k–<N>k tokens, NOT INCLUDING
+3. **Recommend the user runs this phase in a fresh session.** Estimated build spend: **~<N>k–<N>k tokens, NOT INCLUDING
    ITERATIONS** <!-- sum the per-scene classes: simple type scene ~15–25k ·
    component/asset scene ~25–45k · heavy composite scene ~45–80k, + ~30k
    setup/shared. State the total as a band, never a promise. -->

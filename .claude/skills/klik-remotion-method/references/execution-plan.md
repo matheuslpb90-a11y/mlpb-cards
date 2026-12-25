@@ -34,8 +34,7 @@ what happens next. Approval flips `Status: DRAFT → APPROVED` and the plan is
 now **frozen** — build-time discoveries become dated amendments with the user,
 never silent edits.
 
-At approval, tell the user: **switch to Opus for the build** (planning ran on
-Fable 5); quote the token band again; remind them 30s+ builds will likely hit
+At approval, tell the user: **start the build in a fresh session**; quote the token band again; remind them 30s+ builds will likely hit
 a session limit and that resume is lossless via the artifacts. Log the gate in
 PROGRESS.md. Then → `references/build-qa.md`.
 
