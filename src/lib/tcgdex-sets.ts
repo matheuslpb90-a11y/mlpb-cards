@@ -1,5 +1,6 @@
 import "server-only";
 import { codeForSet } from "./set-codes";
+import { pokemonName, dexFromName } from "./pokedex/match";
 
 // Coleções completas de Pokémon TCG (TCGdex, gratuito): lista de coleções e todas as cartas de uma coleção.
 const API = "https://api.tcgdex.net/v2";
@@ -81,7 +82,7 @@ export type FoundCard = { cardId: string; setId: string; number: string; name: s
 const setOf = (cardId: string) => cardId.slice(0, cardId.lastIndexOf("-"));
 
 /** Cartas de todas as coleções pelo nome (ex.: "charizard"), até 60. */
-export async function searchCardsByName(name: string): Promise<FoundCard[]> {
+async function searchCardsByNameEn(name: string): Promise<FoundCard[]> {
   const q = name.trim().slice(0, 40);
   if (q.length < 2) return [];
   const list = await get<{ id: string; localId: string; name: string; image?: string }[]>(
@@ -92,7 +93,7 @@ export async function searchCardsByName(name: string): Promise<FoundCard[]> {
 }
 
 /** Uma carta pela coleção e pelo número impresso ("25", "025/165", "TG05"). */
-export async function findCardByNumber(setId: string, typed: string): Promise<FoundCard | null> {
+async function findCardByNumberEn(setId: string, typed: string): Promise<FoundCard | null> {
   const n = typed.split("/")[0].trim().toUpperCase();
   if (!n) return null;
   const s = await getSet(setId);
@@ -102,7 +103,7 @@ export async function findCardByNumber(setId: string, typed: string): Promise<Fo
 }
 
 /** Cartas de todas as coleções pelo número impresso: "25" (todas com nº 25) ou "025/165" (só coleções de 165 cartas). */
-export async function searchCardsByNumber(typed: string): Promise<FoundCard[]> {
+async function searchCardsByNumberEn(typed: string): Promise<FoundCard[]> {
   const [rawN, rawTotal] = typed.split("/").map((x) => x.trim().toUpperCase());
   if (!rawN || !/^[A-Z0-9-]{1,10}$/.test(rawN)) return [];
   const total = rawTotal && /^\d+$/.test(rawTotal) ? Number(rawTotal) : 0;
@@ -125,4 +126,89 @@ export async function searchCardsByNumber(typed: string): Promise<FoundCard[]> {
       const number = off && /^\d+$/.test(c.localId) ? `${c.localId.padStart(w, "0")}/${String(off).padStart(w, "0")}` : c.localId;
       return { cardId: c.id, setId, number, name: c.name, image: c.image ? `${c.image}/low.webp` : "" };
     });
+}
+
+// ---- Coleções asiáticas (numeração própria): japonês, coreano, chinês, indonésio e tailandês ----
+// Português, espanhol, francês, alemão e italiano usam as mesmas coleções e números do inglês.
+export const ASIAN = ["ja", "ko", "zh-tw", "zh-cn", "id", "th"] as const;
+type Lang = (typeof ASIAN)[number];
+const FLAG: Record<Lang, string> = { ja: "🇯🇵", ko: "🇰🇷", "zh-tw": "🇹🇼", "zh-cn": "🇨🇳", id: "🇮🇩", th: "🇹🇭" };
+type Brief = { id: string; localId: string; name: string; image?: string };
+
+/** "ja-SV2P" → { lang: "ja", raw: "SV2P" } */
+function splitLang(id: string): { lang: Lang; raw: string } | null {
+  const lang = [...ASIAN].sort((a, b) => b.length - a.length).find((l) => id.startsWith(`${l}-`));
+  return lang ? { lang, raw: id.slice(lang.length + 1) } : null;
+}
+
+export type AsianSet = { id: string; name: string; code: string; official: number; lang: Lang };
+export async function listAsianSets(): Promise<AsianSet[]> {
+  const all = await Promise.all(
+    ASIAN.map((l) =>
+      get<RawSet[]>(`/${l}/sets`)
+        .then((list) => list.map((x) => ({ id: `${l}-${x.id}`, name: `${FLAG[l]} ${x.name}`, code: x.id, official: x.cardCount?.official ?? 0, lang: l })).reverse())
+        .catch(() => [] as AsianSet[]),
+    ),
+  );
+  return all.flat();
+}
+
+const fmtNum = (localId: string, official: number) => {
+  const w = Math.max(3, String(official).length);
+  return official && /^\d+$/.test(localId) ? `${localId.padStart(w, "0")}/${String(official).padStart(w, "0")}` : localId;
+};
+/** Nome guardado: "Gothorita (ゴチミル)" — assim a Pokédex reconhece o Pokémon em qualquer idioma. */
+const asianName = (local: string, dex?: number) => (!dex ? local : pokemonName(dex).toLowerCase() === local.toLowerCase() ? pokemonName(dex) : `${pokemonName(dex)} (${local})`);
+
+async function asianCard(lang: Lang, c: Brief, official: number, dex?: number): Promise<FoundCard> {
+  let d = dex;
+  if (!d) d = (await get<{ dexId?: number[] }>(`/${lang}/cards/${encodeURIComponent(c.id)}`).catch(() => ({ dexId: undefined }))).dexId?.[0];
+  return { cardId: `${lang}-${c.id}`, setId: `${lang}-${setOf(c.id)}`, number: fmtNum(c.localId, official), name: asianName(c.name, d), image: c.image ? `${c.image}/low.webp` : "" };
+}
+
+const sameNumber = (localId: string, n: string) => {
+  const num = /^\d+$/.test(n) ? Number(n) : NaN;
+  return Number.isFinite(num) && /^\d+$/.test(localId) ? Number(localId) === num : localId.toUpperCase() === n;
+};
+
+export async function searchCardsByNumber(typed: string): Promise<FoundCard[]> {
+  const [rawN, rawTotal] = typed.split("/").map((x) => x.trim().toUpperCase());
+  if (!rawN || !/^[A-Z0-9-]{1,10}$/.test(rawN)) return [];
+  const total = rawTotal && /^\d+$/.test(rawTotal) ? Number(rawTotal) : 0;
+  const [en, sets, ...asian] = await Promise.all([
+    searchCardsByNumberEn(typed).catch(() => [] as FoundCard[]),
+    listAsianSets(),
+    ...ASIAN.map((l) => get<Brief[]>(`/${l}/cards?localId=${encodeURIComponent(rawN)}`).catch(() => [] as Brief[])),
+  ]);
+  const official = new Map(sets.map((x) => [x.id, x.official]));
+  const order = new Map(sets.map((x, i) => [x.id, i]));
+  const hits = ASIAN.flatMap((l, i) =>
+    asian[i]
+      .filter((c) => sameNumber(c.localId, rawN))
+      .map((c) => ({ l, c, setId: `${l}-${setOf(c.id)}` }))
+      .filter((h) => !total || official.get(h.setId) === total),
+  ).sort((a, b) => (order.get(a.setId) ?? 1e6) - (order.get(b.setId) ?? 1e6));
+  const asianCards = await Promise.all(hits.slice(0, total ? 30 : 20).map((h) => asianCard(h.l, h.c, official.get(h.setId) ?? 0)));
+  return total ? [...asianCards, ...en].slice(0, 60) : [...en.slice(0, 40), ...asianCards];
+}
+
+export async function searchCardsByName(name: string): Promise<FoundCard[]> {
+  const dex = dexFromName(name).slice(0, 2);
+  const [en, sets, ...asian] = await Promise.all([
+    searchCardsByNameEn(name).catch(() => [] as FoundCard[]),
+    dex.length ? listAsianSets() : Promise.resolve([] as AsianSet[]),
+    ...ASIAN.flatMap((l) => dex.map((d) => get<Brief[]>(`/${l}/cards?dexId=eq:${d}`).then((list) => list.map((c) => ({ l, c, d }))).catch(() => []))),
+  ]);
+  const official = new Map(sets.map((x) => [x.id, x.official]));
+  const asianCards = await Promise.all(asian.flat().slice(0, 60).map(({ l, c, d }) => asianCard(l, c, official.get(`${l}-${setOf(c.id)}`) ?? 0, d)));
+  return [...en.slice(0, 60), ...asianCards];
+}
+
+export async function findCardByNumber(setId: string, typed: string): Promise<FoundCard | null> {
+  const a = splitLang(setId);
+  if (!a) return findCardByNumberEn(setId, typed);
+  const n = typed.split("/")[0].trim().toUpperCase();
+  const s = await get<RawSet & { cards?: Brief[] }>(`/${a.lang}/sets/${encodeURIComponent(a.raw)}`);
+  const c = (s.cards ?? []).find((x) => sameNumber(x.localId, n));
+  return c ? asianCard(a.lang, c, s.cardCount?.official ?? 0) : null;
 }

@@ -128,7 +128,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
             <>
               <input ref={numRef} className="input w-40" placeholder="Nº (ex.: 025/165)" value={number} onChange={(e) => setNumber(e.target.value)} />
               <div className="relative min-w-[200px] flex-1">
-                <input className="input w-full" placeholder="Coleção (opcional: 151, SVI, PAF…)" value={setQuery} onChange={(e) => { setSetQuery(e.target.value); setSetId(""); }} />
+                <input className="input w-full" placeholder="Coleção ou sigla (opcional: SV2P, 151…)" value={setQuery} onChange={(e) => { setSetQuery(e.target.value); setSetId(""); }} />
                 {setMatches.length > 0 && (
                   <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border bg-white shadow-lg">
                     {setMatches.map((s) => (
@@ -150,7 +150,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
             </>
           )}
         </form>
-        {mode === "numero" && <p className="text-xs text-slate-500">Digite só o número impresso na carta (ex.: 025/165) — o “/165” já mostra só as coleções com 165 cartas. Se escolher a coleção, vem a carta exata; ela fica escolhida e você vai digitando só os números (Enter busca).</p>}
+        {mode === "numero" && <p className="text-xs text-slate-500">Digite o número impresso na carta (ex.: 078/071). Vale para cartas em qualquer idioma: inglês, português, japonês 🇯🇵, coreano 🇰🇷, chinês 🇹🇼🇨🇳, indonésio e tailandês. Para achar na hora, escreva também a sigla da coleção que vem impressa ao lado do número (ex.: SV2P). A coleção fica escolhida e você segue digitando só os números (Enter busca).</p>}
         {msg && <p className="text-sm">{msg}</p>}
         {found.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

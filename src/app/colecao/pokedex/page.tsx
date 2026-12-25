@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { listSets } from "@/lib/tcgdex-sets";
+import { listAsianSets, listSets } from "@/lib/tcgdex-sets";
 import { aliases } from "@/lib/pokedex";
 import { PokedexBoard } from "./PokedexBoard";
 
@@ -13,8 +13,9 @@ export const metadata = {
 
 export default async function MyPokedexPage() {
   const user = await getCurrentUser();
-  const [sets, al, entries] = await Promise.all([
+  const [sets, asian, al, entries] = await Promise.all([
     listSets().catch(() => []),
+    listAsianSets().catch(() => []),
     aliases().catch(() => ({})),
     user ? db.collectionEntry.findMany({ where: { userId: user.id, qty: { gt: 0 } }, select: { cardId: true, setId: true, number: true, name: true, image: true, qty: true } }) : Promise.resolve([]),
   ]);
@@ -36,7 +37,7 @@ export default async function MyPokedexPage() {
       )}
       <PokedexBoard
         logged={Boolean(user)}
-        sets={sets.map((s) => ({ id: s.id, name: s.namePt || s.nameEn, nameEn: s.nameEn, code: s.code }))}
+        sets={[...sets.map((s) => ({ id: s.id, name: s.namePt || s.nameEn, nameEn: s.nameEn, code: s.code })), ...asian.map((s) => ({ id: s.id, name: `${s.name} (${s.code})`, nameEn: "", code: s.code }))]}
         aliases={al}
         initial={entries}
       />
