@@ -171,7 +171,27 @@ const sameNumber = (localId: string, n: string) => {
   return Number.isFinite(num) && /^\d+$/.test(localId) ? Number(localId) === num : localId.toUpperCase() === n;
 };
 
+/** Sigla + número digitados juntos: "SVP 123", "SVP123", "SVP PT 123", "M4 094/083". */
 export async function searchCardsByNumber(typed: string): Promise<FoundCard[]> {
+  const t = typed.trim().replace(/\b(PT|EN|ES|FR|DE|IT|BR)\b/gi, " ").replace(/\s+/g, " ").trim();
+  const m = t.match(/^([A-Za-z][A-Za-z0-9.]*)[\s-]+([A-Za-z]{0,4}\d+[A-Za-z]?(?:\/\d+)?)$/) ?? t.match(/^([A-Za-z]{2,6})(\d+(?:\/\d+)?)$/);
+  if (m) {
+    const code = m[1].toUpperCase();
+    const [en, asian] = await Promise.all([listSets().catch(() => [] as TcgSet[]), listAsianSets().catch(() => [] as AsianSet[])]);
+    const ids = [
+      ...en.filter((x) => x.id.toUpperCase() === code || x.code === code).map((x) => x.id),
+      ...asian.filter((x) => x.code.toUpperCase() === code).map((x) => x.id),
+    ];
+    if (ids.length) {
+      const found = (await Promise.all(ids.slice(0, 8).map((id) => findCardByNumber(id, m[2]).catch(() => null)))).filter(Boolean) as FoundCard[];
+      if (found.length) return found;
+    }
+    return searchCardsByNumberAll(/\s|-/.test(t) ? m[2] : t); // "TG05" sem coleção: o número é "TG05" inteiro
+  }
+  return searchCardsByNumberAll(t);
+}
+
+async function searchCardsByNumberAll(typed: string): Promise<FoundCard[]> {
   const [rawN, rawTotal] = typed.split("/").map((x) => x.trim().toUpperCase());
   if (!rawN || !/^[A-Z0-9-]{1,10}$/.test(rawN)) return [];
   const total = rawTotal && /^\d+$/.test(rawTotal) ? Number(rawTotal) : 0;
@@ -272,7 +292,12 @@ export async function fillMissingImages<T extends { cardId: string; image: strin
     cards.map(async (c) => {
       if (c.image || n >= max) return c;
       const a = splitLang(c.cardId);
-      if (!a) return c;
+      if (!a) {
+        if (/^(man|myp)-/.test(c.cardId)) return c;
+        n++;
+        const en = await get<{ image?: string }>(`/en/cards/${encodeURIComponent(c.cardId)}`).catch(() => null);
+        return en?.image ? { ...c, image: `${en.image}/low.webp` } : c;
+      }
       n++;
       const cut = a.raw.lastIndexOf("-");
       const image = await asianImage(a.lang, a.raw.slice(0, cut), a.raw.slice(cut + 1)).catch(() => "");

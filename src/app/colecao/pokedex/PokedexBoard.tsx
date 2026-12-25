@@ -160,7 +160,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); search(); }}>
           {mode === "numero" ? (
             <>
-              <input ref={numRef} className="input w-40" placeholder="Nº (ex.: 025/165)" value={number} onChange={(e) => setNumber(e.target.value)} />
+              <input ref={numRef} className="input w-40" placeholder="Nº (ex.: SVP 123)" value={number} onChange={(e) => setNumber(e.target.value)} />
               <div className="relative min-w-[200px] flex-1">
                 <input className="input w-full" placeholder="Coleção ou sigla (opcional: SV2P, 151…)" value={setQuery} onChange={(e) => { setSetQuery(e.target.value); setSetId(""); }} />
                 {setMatches.length > 0 && (
@@ -184,7 +184,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
             </>
           )}
         </form>
-        {mode === "numero" && <p className="text-xs text-slate-500">Digite o número impresso na carta (ex.: 078/071). Vale para cartas em qualquer idioma: inglês, português, japonês 🇯🇵, coreano 🇰🇷, chinês 🇹🇼🇨🇳, indonésio e tailandês. Para achar na hora, escreva também a sigla da coleção que vem impressa ao lado do número (ex.: SV2P). A coleção fica escolhida e você segue digitando só os números (Enter busca).</p>}
+        {mode === "numero" && <p className="text-xs text-slate-500">Digite o número impresso na carta (ex.: 078/071) — de preferência com a sigla da coleção na frente (ex.: SVP 123, M4 094/083). Vale para cartas em qualquer idioma: inglês, português, japonês 🇯🇵, coreano 🇰🇷, chinês 🇹🇼🇨🇳, indonésio e tailandês. Para achar na hora, escreva também a sigla da coleção que vem impressa ao lado do número (ex.: SV2P). A coleção fica escolhida e você segue digitando só os números (Enter busca).</p>}
         {msg && <p className="text-sm">{msg}</p>}
         <div className="text-sm">
           <button type="button" className="text-brand underline" onClick={() => { setManual((v) => !v); setMSet(setId ? "" : setQuery); setMNum(number); }}>
