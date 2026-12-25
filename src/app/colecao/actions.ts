@@ -127,3 +127,42 @@ export async function mypMatchAction(q: { dex: number; set: string; number: stri
   const best = same.find((c) => set && c.setId.toLowerCase().includes(set)) ?? (same.length === 1 ? same[0] : undefined);
   return best ? { card: best } : {};
 }
+
+export type Pick = { dex: number; cardId: string; setId: string; number: string; name: string; image: string };
+
+/** Escolhe (ou tira, com card = null) a carta que representa um Pokémon na Minha Pokédex. */
+export async function setDexPickAction(dex: number, card: CardRef | null): Promise<{ ok?: true; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Entre na sua conta para salvar sua Pokédex." };
+  if (!Number.isInteger(dex) || dex < 1 || dex > 1025) return { error: "Pokémon inválido." };
+  if (!card) {
+    await db.dexPick.deleteMany({ where: { userId: user.id, dex } });
+    return { ok: true };
+  }
+  if (!/^[\w.-]{1,60}$/.test(card.cardId)) return { error: "Carta inválida." };
+  const data = { cardId: card.cardId, setId: card.setId.slice(0, 40), number: card.number.slice(0, 20), name: card.name.slice(0, 80), image: card.image.slice(0, 300) };
+  await db.dexPick.upsert({ where: { userId_dex: { userId: user.id, dex } }, create: { userId: user.id, dex, ...data }, update: data });
+  return { ok: true };
+}
+
+/** Preenche os Pokémon ainda vazios da Pokédex com cartas da coleção (uma por Pokémon). */
+export async function fillDexFromCollectionAction(): Promise<{ picks?: Pick[]; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Entre na sua conta." };
+  const { aliases } = await import("@/lib/pokedex");
+  const al = await aliases().catch(() => ({}));
+  const [entries, picks] = await Promise.all([
+    db.collectionEntry.findMany({ where: { userId: user.id, qty: { gt: 0 } }, orderBy: { updatedAt: "desc" } }),
+    db.dexPick.findMany({ where: { userId: user.id }, select: { dex: true } }),
+  ]);
+  const taken = new Set(picks.map((p) => p.dex));
+  const add: Pick[] = [];
+  for (const e of entries)
+    for (const d of dexFromName(e.name, al))
+      if (d >= 1 && d <= 1025 && !taken.has(d)) {
+        taken.add(d);
+        add.push({ dex: d, cardId: e.cardId, setId: e.setId, number: e.number, name: e.name, image: e.image });
+      }
+  if (add.length) await db.dexPick.createMany({ data: add.map((p) => ({ userId: user.id, ...p })), skipDuplicates: true });
+  return { picks: add };
+}

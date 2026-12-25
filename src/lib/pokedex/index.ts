@@ -75,7 +75,8 @@ export async function recomputeEvent(eventId: string) {
   // medalhas
   let medals = 0;
   const counts = await db.dexEntry.groupBy({ by: ["participant"], where: { eventId: e.id }, _count: true });
-  for (const m of medalsOf(e)) {
+  // a Pokédex não dá mais MLPB Points (pedido do dono): medalhas ficam só como conquista
+  for (const m of medalsOf(e).map((x) => ({ ...x, points: 0 }))) {
     const need = medalTarget(e, m.pct);
     for (const c of counts.filter((x) => x._count >= need)) {
       const exists = await db.dexMedal.findUnique({ where: { eventId_participant_pct: { eventId: e.id, participant: c.participant, pct: m.pct } } });

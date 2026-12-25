@@ -6,7 +6,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import NAMES from "@/data/pokemon-names.json";
 import { dexFromName } from "@/lib/pokedex/match";
 import type { FoundCard } from "@/lib/tcgdex-sets";
-import { bumpCardAction, findCardsAction, mypMatchAction, mypNameAction } from "../actions";
+import { bumpCardAction, fillDexFromCollectionAction, findCardsAction, mypMatchAction, mypNameAction, setDexPickAction, type Pick } from "../actions";
 
 type SetInfo = { id: string; name: string; nameEn: string; code: string };
 type Entry = { cardId: string; setId: string; number: string; name: string; image: string; qty: number };
@@ -21,8 +21,9 @@ const pad = (n: number) => String(n).padStart(4, "0");
 const artwork = (dex: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png`;
 const clean = (v: string) => v.trim().toUpperCase().replace(/\//g, "_").replace(/[^\w.]/g, "").slice(0, 16);
 
-export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boolean; sets: SetInfo[]; aliases: Record<string, number[]>; initial: Entry[] }) {
+export function PokedexBoard({ logged, sets, aliases, initial, initialPicks }: { logged: boolean; sets: SetInfo[]; aliases: Record<string, number[]>; initial: Entry[]; initialPicks: Pick[] }) {
   const [entries, setEntries] = useState<Entry[]>(initial);
+  const [picks, setPicks] = useState<Record<number, Pick>>(() => Object.fromEntries(initialPicks.map((p) => [p.dex, p])));
   const [gen, setGen] = useState(0);
   const [show, setShow] = useState<"todos" | "tenho" | "faltam">("todos");
   const [q, setQ] = useState("");
@@ -72,12 +73,13 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
 
   const [, from, to] = GENS[gen];
   const range = useMemo(() => Array.from({ length: to - from + 1 }, (_, i) => from + i), [from, to]);
-  const haveInRange = range.filter((d) => byDex.has(d)).length;
+  const haveInRange = range.filter((d) => picks[d]).length;
+  const canFill = [...byDex.keys()].filter((d) => !picks[d]).length;
   const shown = range.filter((d) => {
     const t = q.trim().toLowerCase();
     if (t && !(NAMES as string[])[d - 1].toLowerCase().includes(t) && String(d) !== t.replace(/^#?0*/, "")) return false;
-    if (show === "tenho") return byDex.has(d);
-    if (show === "faltam") return !byDex.has(d);
+    if (show === "tenho") return !!picks[d];
+    if (show === "faltam") return !picks[d];
     return true;
   });
 
@@ -118,8 +120,17 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
         const rest = list.filter((e) => e.cardId !== c.cardId);
         return qty > 0 ? [...rest, { cardId: c.cardId, setId: c.setId, number: c.number, name: c.name, image: c.image, qty }] : rest;
       });
-      if (delta === 1) {
-        setMsg(`✅ ${c.name} (${c.number}) adicionada. Agora você tem ${qty}.`);
+      if (delta === 1 && "cardId" in c && !("qty" in c)) {
+        const dex = dexFromName(c.name, aliases);
+        const empty = dex.filter((d) => !picks[d]);
+        for (const d of empty) choose(d, c);
+        setMsg(
+          empty.length
+            ? `✅ ${c.name} (${c.number}) entrou na sua Pokédex e na coleção.`
+            : dex.length
+              ? `✅ ${c.name} (${c.number}) guardada na coleção. ${(NAMES as string[])[dex[0] - 1]} já tem outra carta na Pokédex — para trocar, toque em “Usar na Pokédex”.`
+              : `✅ ${c.name} (${c.number}) guardada na coleção.`,
+        );
         if (mode === "numero" && setId) {
           setFound([]);
           setNumber("");
@@ -129,14 +140,44 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
     });
   }
 
+  function choose(dex: number, c: FoundCard | Entry | null) {
+    if (!logged) return setMsg("Entre na sua conta para salvar sua Pokédex (é grátis).");
+    const prev = picks[dex];
+    setPicks((p) => {
+      const n = { ...p };
+      if (c) n[dex] = { dex, cardId: c.cardId, setId: c.setId, number: c.number, name: c.name, image: c.image };
+      else delete n[dex];
+      return n;
+    });
+    start(async () => {
+      const r = await setDexPickAction(dex, c ? { setId: c.setId, cardId: c.cardId, number: c.number, name: c.name, image: c.image } : null);
+      if (r.error) {
+        setMsg(r.error);
+        setPicks((p) => { const n = { ...p }; if (prev) n[dex] = prev; else delete n[dex]; return n; });
+      }
+    });
+  }
+  function fillFromCollection() {
+    if (!confirm(`Colocar na Pokédex uma carta da sua coleção para cada Pokémon que ainda está vazio (${canFill})? Depois você pode trocar qualquer uma.`)) return;
+    start(async () => {
+      const r = await fillDexFromCollectionAction();
+      if (r.error) return setMsg(r.error);
+      setPicks((p) => ({ ...p, ...Object.fromEntries((r.picks ?? []).map((x) => [x.dex, x])) }));
+      setMsg(`✅ ${r.picks?.length ?? 0} Pokémon preenchidos com cartas da sua coleção.`);
+    });
+  }
+
   const status = (c: FoundCard) => {
     const dex = dexFromName(c.name, aliases);
     const same = qtyOf(c.cardId);
-    if (same) return <p className="text-sm font-semibold text-amber-600">⚠️ Você já tem esta carta ({same}x).</p>;
+    if (same) return <p className="text-sm font-semibold text-amber-600">⚠️ Você já tem esta carta na coleção ({same}x).</p>;
     if (!dex.length) return <p className="text-sm text-slate-500">Carta sem Pokémon (treinador/energia).</p>;
-    const had = dex.filter((d) => byDex.has(d));
+    const had = dex.filter((d) => picks[d]);
+    const inColl = dex.filter((d) => byDex.has(d));
     return had.length ? (
-      <p className="text-sm font-semibold text-amber-600">⚠️ Você já tem {had.map((d) => (NAMES as string[])[d - 1]).join(" e ")} na Pokédex ({had.reduce((s, d) => s + (byDex.get(d)?.length ?? 0), 0)} carta(s)).</p>
+      <p className="text-sm font-semibold text-amber-600">⚠️ {had.map((d) => (NAMES as string[])[d - 1]).join(" e ")} já tem carta na sua Pokédex.</p>
+    ) : inColl.length ? (
+      <p className="text-sm font-semibold text-amber-600">⚠️ Você já tem {inColl.map((d) => (NAMES as string[])[d - 1]).join(" e ")} na coleção ({inColl.reduce((s, d) => s + (byDex.get(d)?.length ?? 0), 0)} carta(s)), mas ainda não na Pokédex.</p>
     ) : (
       <p className="text-sm font-semibold text-green-600">🆕 Pokémon novo na sua Pokédex!</p>
     );
@@ -212,7 +253,10 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
                   <p className="font-bold leading-tight">{c.name}</p>
                   <p className="text-xs text-slate-500">{setName_.get(c.setId) ?? editions[c.setId] ?? c.setId.replace(/^(man|myp)-/, "")} · {c.number}</p>
                   {status(c)}
-                  <button type="button" autoFocus={found.length === 1} className="btn-primary mt-auto" disabled={pending} onClick={() => bump(c, 1)}>Adicionar</button>
+                  <button type="button" autoFocus={found.length === 1} className="btn-primary mt-auto" disabled={pending} onClick={() => bump(c, 1)}>Adicionar à Pokédex</button>
+                  {dexFromName(c.name, aliases).some((d) => picks[d] && picks[d].cardId !== c.cardId) && (
+                    <button type="button" className="btn-outline text-sm" disabled={pending} onClick={() => { const ds = dexFromName(c.name, aliases); if (!qtyOf(c.cardId)) bump(c, 1); ds.forEach((d) => choose(d, c)); setMsg(`✅ Agora ${c.name} é a carta de ${ds.map((d) => (NAMES as string[])[d - 1]).join(" e ")} na Pokédex.`); }}>Usar esta na Pokédex</button>
+                  )}
                 </div>
               </div>
             ))}
@@ -235,6 +279,11 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
             ))}
           </div>
         </div>
+        {logged && canFill > 0 && (
+          <button type="button" className="btn-outline w-full text-sm" disabled={pending} onClick={fillFromCollection}>
+            📦 Preencher {canFill} Pokémon com cartas da minha coleção
+          </button>
+        )}
         <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-gradient-to-r from-brand-amber to-brand" style={{ width: `${(haveInRange / range.length) * 100}%` }} /></div>
         <div className="flex flex-wrap gap-1 text-xs">
           {GENS.map(([g], i) => (
@@ -245,10 +294,15 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
           {shown.map((d) => {
             const n = byDex.get(d)?.length ?? 0;
+            const pk = picks[d];
             return (
-              <button key={d} type="button" onClick={() => setOpen(d)} className={`relative flex flex-col items-center rounded-lg border p-1 text-center ${n ? "border-brand bg-brand/15" : "bg-slate-50"}`}>
-                {n > 0 && <span className="absolute right-1 top-1 rounded-full bg-brand px-1.5 text-[10px] font-bold text-white">{n}</span>}
-                <img src={sprite(d)} alt="" loading="lazy" width={72} height={72} className={n ? "" : "opacity-30 grayscale"} />
+              <button key={d} type="button" onClick={() => setOpen(d)} className={`relative flex flex-col items-center rounded-lg border p-1 text-center ${pk ? "border-brand bg-brand/15" : "bg-slate-50"}`}>
+                {!pk && n > 0 && <span className="absolute right-1 top-1 rounded-full bg-slate-600 px-1.5 text-[10px] font-bold text-white" title="Cartas na coleção">📦{n}</span>}
+                {pk ? (
+                  pk.image ? <img src={pk.image} alt={pk.name} loading="lazy" className="aspect-[63/88] w-full rounded object-cover" /> : <img src={sprite(d)} alt="" loading="lazy" width={72} height={72} />
+                ) : (
+                  <img src={sprite(d)} alt="" loading="lazy" width={72} height={72} className="opacity-30 grayscale" />
+                )}
                 <span className="text-[10px] text-slate-500">#{pad(d)}</span>
                 <span className="w-full truncate text-xs font-semibold">{(NAMES as string[])[d - 1]}</span>
               </button>
@@ -262,11 +316,12 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setOpen(null)}>
           <div className="card max-h-[85vh] w-full max-w-lg space-y-3 overflow-auto p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3">
-              <img src={sprite(open)} alt="" width={72} height={72} />
+              {picks[open]?.image ? <img src={picks[open].image} alt="" className="w-20 rounded" /> : <img src={sprite(open)} alt="" width={72} height={72} />}
               <div className="flex-1">
                 <p className="text-xs text-slate-500">#{pad(open)}</p>
                 <p className="text-xl font-black">{(NAMES as string[])[open - 1]}</p>
-                <p className="text-sm">{openCards.length ? `✅ Você tem ${openCards.length} carta(s) dele` : "Ainda falta na sua Pokédex"}</p>
+                <p className="text-sm">{picks[open] ? `✅ Na Pokédex: ${picks[open].name} · ${picks[open].number}` : "Ainda falta na sua Pokédex"}</p>
+                <p className="text-xs text-slate-500">{openCards.length ? `📦 ${openCards.length} carta(s) dele na sua coleção` : "Nenhuma carta dele na coleção"}</p>
               </div>
               <button type="button" className="text-2xl text-slate-400" onClick={() => setOpen(null)} aria-label="Fechar">×</button>
             </div>
@@ -277,6 +332,11 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
                   <p className="font-semibold">{e.name}</p>
                   <p className="text-xs text-slate-500">{setName_.get(e.setId) ?? editions[e.setId] ?? e.setId.replace(/^(man|myp)-/, "")} · {e.number}</p>
                 </div>
+                {picks[open]?.cardId === e.cardId ? (
+                  <span className="text-xs font-semibold text-green-600">✓ Na Pokédex</span>
+                ) : (
+                  <button type="button" className="rounded-full bg-brand px-2 py-1 text-xs font-semibold text-white" disabled={pending} onClick={() => choose(open, e)}>Usar na Pokédex</button>
+                )}
                 <div className="flex items-center gap-1">
                   <button type="button" className="h-8 w-8 rounded-full bg-slate-100" disabled={pending} onClick={() => bump(e, -1)} aria-label="Tirar uma">−</button>
                   <span className="w-6 text-center font-bold">{e.qty}</span>
@@ -285,6 +345,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
               </div>
             ))}
             <div className="flex flex-wrap gap-2">
+              {picks[open] && <button type="button" className="btn-outline" disabled={pending} onClick={() => choose(open, null)}>Tirar da Pokédex</button>}
               <button type="button" className="btn-outline" onClick={() => { setMode("nome"); setName((NAMES as string[])[open - 1]); setOpen(null); setFound([]); window.scrollTo({ top: 0, behavior: "smooth" }); }}>➕ Cadastrar carta dele</button>
               <button type="button" className="btn-outline" onClick={() => { setMode("numero"); setManual(true); setMPoke((NAMES as string[])[open - 1]); setMSet(""); setMNum(""); setOpen(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>✍️ Cadastrar manual (carta chinesa etc.)</button>
               <Link href={`/catalogo?tipo=cartas&q=${encodeURIComponent((NAMES as string[])[open - 1])}`} className="btn-primary">🛒 Ver na loja</Link>

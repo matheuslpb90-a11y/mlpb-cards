@@ -13,10 +13,11 @@ export const metadata = {
 
 export default async function MyPokedexPage() {
   const user = await getCurrentUser();
-  const [sets, asian, al, entries] = await Promise.all([
+  const [sets, asian, al, picks, entries] = await Promise.all([
     listSets().catch(() => []),
     listAsianSets().catch(() => []),
     aliases().catch(() => ({})),
+    user ? db.dexPick.findMany({ where: { userId: user.id }, select: { dex: true, cardId: true, setId: true, number: true, name: true, image: true } }) : Promise.resolve([]),
     user ? db.collectionEntry.findMany({ where: { userId: user.id, qty: { gt: 0 } }, select: { cardId: true, setId: true, number: true, name: true, image: true, qty: true } }) : Promise.resolve([]),
   ]);
   // cartas salvas antes sem foto: busca a imagem agora e guarda
@@ -30,12 +31,21 @@ export default async function MyPokedexPage() {
       if (e) e.image = f.image;
     }
   }
+  const noImg = picks.filter((p) => !p.image);
+  if (user && noImg.length) {
+    for (const f of await fillMissingImages(noImg, 20).catch(() => noImg)) {
+      if (!f.image) continue;
+      await db.dexPick.updateMany({ where: { userId: user.id, dex: f.dex }, data: { image: f.image.slice(0, 300) } }).catch(() => {});
+      const p = picks.find((x) => x.dex === f.dex);
+      if (p) p.image = f.image;
+    }
+  }
   return (
     <div className="space-y-5">
       <Link href="/colecao" className="text-sm text-brand hover:underline">← Minha coleção</Link>
       <div>
         <h1 className="text-3xl font-black">📕 Minha Pokédex</h1>
-        <p className="text-slate-600">Cadastre as cartas que você já tem (pela coleção e número, ou pelo nome) e veja quais Pokémon faltam para completar. Antes de comprar, confira aqui para não levar repetida.</p>
+        <p className="text-slate-600">Monte a sua Pokédex do seu jeito: escolha a carta que representa cada Pokémon. Toda carta que você adiciona também fica guardada em Minha coleção. Antes de comprar, confira aqui para não levar repetida.</p>
       </div>
       {!user && (
         <div className="card flex flex-wrap items-center justify-between gap-3 border-brand/50 p-5">
@@ -51,6 +61,7 @@ export default async function MyPokedexPage() {
         sets={[...sets.map((s) => ({ id: s.id, name: s.namePt || s.nameEn, nameEn: s.nameEn, code: s.code })), ...asian.map((s) => ({ id: s.id, name: `${s.name} (${s.code})`, nameEn: "", code: s.code }))]}
         aliases={al}
         initial={entries}
+        initialPicks={picks}
       />
     </div>
   );

@@ -970,3 +970,19 @@ model JpCardPayment {
 
   @@index([userId])
 }
+
+/// Minha Pokédex: a carta que o cliente escolheu para representar cada Pokémon (uma por número da Pokédex).
+model DexPick {
+  id        String   @id @default(cuid())
+  userId    String
+  dex       Int
+  cardId    String
+  setId     String   @default("")
+  number    String   @default("")
+  name      String   @default("")
+  image     String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, dex])
+  @@index([userId])
+}

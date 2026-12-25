@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { phoneKey } from "@/lib/phone";
@@ -21,6 +22,9 @@ function timeLeft(ms: number) {
 }
 
 export default async function PokedexPage() {
+  // Uma Pokédex só: o endereço antigo leva para a Minha Pokédex (o painel do evento continua para o admin)
+  const viewer = await getCurrentUser();
+  if (viewer?.role !== "ADMIN") redirect("/colecao/pokedex");
   const user = await getCurrentUser();
   const isAdmin = user?.role === "ADMIN";
   const ev = await currentEvent(isAdmin);
