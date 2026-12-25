@@ -21,6 +21,9 @@ export default async function MyPokedexPage() {
     user ? db.collectionEntry.findMany({ where: { userId: user.id, qty: { gt: 0 } }, select: { cardId: true, setId: true, number: true, name: true, image: true, qty: true } }) : Promise.resolve([]),
   ]);
   // cartas salvas antes sem foto: busca a imagem agora e guarda
+  // fotos da MYP não abrem fora do site deles: trata como sem foto
+  for (const e of entries) if (e.image.includes("mypcards.com")) e.image = "";
+  for (const p of picks) if (p.image.includes("mypcards.com")) p.image = "";
   const missing = entries.filter((e) => !e.image);
   if (user && missing.length) {
     const fixed = await fillMissingImages(missing, 20).catch(() => missing);

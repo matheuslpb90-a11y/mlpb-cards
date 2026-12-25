@@ -1,7 +1,6 @@
 import "server-only";
 import { codeForSet } from "./set-codes";
 import { pokemonName, dexFromName } from "./pokedex/match";
-import { mypSearch } from "./myp";
 
 // Coleções completas de Pokémon TCG (TCGdex, gratuito): lista de coleções e todas as cartas de uma coleção.
 const API = "https://api.tcgdex.net/v2";
@@ -301,7 +300,10 @@ export async function fillMissingImages<T extends { cardId: string; image: strin
       if (c.image || n >= max) return c;
       const a = splitLang(c.cardId);
       if (!a) {
-        if (/^(man|myp)-/.test(c.cardId)) return c;
+        if (/^(man|myp)-/.test(c.cardId)) {
+          const dex = dexFromName(c.name ?? "")[0];
+          return dex ? { ...c, image: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png` } : c;
+        }
         n++;
         const en = await get<{ image?: string; name?: string; set?: { name?: string } }>(`/en/cards/${encodeURIComponent(c.cardId)}`).catch(() => null);
         if (en?.image) return { ...c, image: `${en.image}/low.webp` };
@@ -330,8 +332,7 @@ async function englishImage(name: string, number: string, setName: string): Prom
   const list = (r.data ?? []).filter((x) => x.images?.small);
   const pick = list.find((x) => setName && x.set?.name?.toLowerCase() === setName.toLowerCase()) ?? (list.length === 1 ? list[0] : undefined);
   if (pick?.images?.small) return pick.images.small;
-  const myp = (await mypSearch(name).catch(() => [])).filter((x) => x.imageUrl && numOnly(x.number) === n);
-  const promo = /promo/i.test(setName);
-  const m = myp.find((x) => promo && /promo|svp|swshp|smp|xyp|bwp|mep/i.test(`${x.setName} ${x.code}`)) ?? myp.find((x) => setName && x.setName.toLowerCase().includes(setName.toLowerCase())) ?? (myp.length === 1 ? myp[0] : undefined);
-  return m?.imageUrl ?? "";
+  // sem foto em nenhuma base aberta (a MYP não deixa mostrar as dela): arte oficial do Pokémon
+  const dex = dexFromName(name)[0];
+  return dex ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png` : "";
 }

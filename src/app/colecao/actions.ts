@@ -103,12 +103,13 @@ const slug = (v: string) => v.toUpperCase().replace(/\//g, "_").replace(/[^\w.]/
 /** Cartas da MYP Cards pelo nome do Pokémon (inclui impressões asiáticas). Só nome, coleção, número e foto. */
 async function mypCards(name: string): Promise<FoundCard[]> {
   const list = await mypSearch(name).catch(() => []);
-  return list.filter((c) => c.imageUrl).map(mypToFound);
+  return list.map(mypToFound);
 }
 function mypToFound(c: MypCard) {
   const ed = c.editionCode || c.code.split("_")[1] || "MYP";
   const dex = dexFromName(c.nameEn || c.name)[0];
-  return { cardId: `myp-${c.id}`, setId: `myp-${slug(ed)}`, number: c.number, name: dex ? pokemonName(dex) + (c.nameEn && c.nameEn !== pokemonName(dex) ? ` (${c.nameEn})` : "") : c.nameEn || c.name, image: c.imageUrl, edition: c.setName || ed.toUpperCase() } as FoundCard & { edition: string };
+  // a MYP não deixa mostrar as fotos dela fora do site: usamos a arte oficial do Pokémon
+  return { cardId: `myp-${c.id}`, setId: `myp-${slug(ed)}`, number: c.number, name: dex ? pokemonName(dex) + (c.nameEn && c.nameEn !== pokemonName(dex) ? ` (${c.nameEn})` : "") : c.nameEn || c.name, image: dex ? artworkUrl(dex) : "", edition: c.setName || ed.toUpperCase() } as FoundCard & { edition: string };
 }
 
 /** Sigla + número impressos na carta (ex.: "CSV10C 280/222") → a carta na MYP, que tem coleções que a TCGdex não tem (chinesas etc.). */
@@ -124,12 +125,7 @@ async function mypByPrinted(typed: string): Promise<(FoundCard & { edition: stri
     const c = await mypByCode(`pokemon_${code.toLowerCase()}_${x}`);
     if (!c) continue;
     const f = mypToFound(c);
-    if (!f.image) {
-      const dex = dexFromName(c.nameEn || c.name)[0];
-      if (!dex) continue;
-      f.image = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png`;
-    }
-    return [f];
+    if (f.image) return [f];
   }
   return [];
 }
@@ -189,4 +185,8 @@ export async function fillDexFromCollectionAction(): Promise<{ picks?: Pick[]; e
       }
   if (add.length) await db.dexPick.createMany({ data: add.map((p) => ({ userId: user.id, ...p })), skipDuplicates: true });
   return { picks: add };
+}
+
+function artworkUrl(dex: number) {
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png`;
 }
