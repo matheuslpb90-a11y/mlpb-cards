@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { mypSearch } from "@/lib/myp";
+import { mypByCode, mypSearch, type MypCard } from "@/lib/myp";
 import { dexFromName, pokemonName } from "@/lib/pokedex/match";
 import { fillMissingImages, findCardByNumber, searchCardsByName, searchCardsByNumber, type FoundCard } from "@/lib/tcgdex-sets";
 
@@ -61,6 +61,8 @@ export async function findCardsAction(q: { setId?: string; number?: string; name
     }
     if (q.number) {
       const cards = await fillMissingImages(await searchCardsByNumber(q.number.slice(0, 20)), 10);
+      // sigla que a TCGdex não conhece (chinesas, japonesas novas…): a carta exata vem da MYP, na frente
+      if (cards.length > 2 || !cards.some((c) => c.image)) cards.unshift(...(await mypByPrinted(q.number.slice(0, 20))));
       return cards.length ? { cards } : { error: `Nenhuma carta com o nº ${q.number}. Confira o número (ex.: 025/165).` };
     }
     if (q.name) {
@@ -101,13 +103,27 @@ const slug = (v: string) => v.toUpperCase().replace(/\//g, "_").replace(/[^\w.]/
 /** Cartas da MYP Cards pelo nome do Pokémon (inclui impressões asiáticas). Só nome, coleção, número e foto. */
 async function mypCards(name: string): Promise<FoundCard[]> {
   const list = await mypSearch(name).catch(() => []);
-  return list
-    .filter((c) => c.imageUrl)
-    .map((c) => {
-      const ed = c.editionCode || c.code.split("_")[1] || "MYP";
-      const dex = dexFromName(c.nameEn || c.name)[0];
-      return { cardId: `myp-${c.id}`, setId: `myp-${slug(ed)}`, number: c.number, name: dex ? pokemonName(dex) + (c.nameEn && c.nameEn !== pokemonName(dex) ? ` (${c.nameEn})` : "") : c.nameEn || c.name, image: c.imageUrl, edition: c.setName } as FoundCard & { edition: string };
-    });
+  return list.filter((c) => c.imageUrl).map(mypToFound);
+}
+function mypToFound(c: MypCard) {
+  const ed = c.editionCode || c.code.split("_")[1] || "MYP";
+  const dex = dexFromName(c.nameEn || c.name)[0];
+  return { cardId: `myp-${c.id}`, setId: `myp-${slug(ed)}`, number: c.number, name: dex ? pokemonName(dex) + (c.nameEn && c.nameEn !== pokemonName(dex) ? ` (${c.nameEn})` : "") : c.nameEn || c.name, image: c.imageUrl, edition: c.setName || ed.toUpperCase() } as FoundCard & { edition: string };
+}
+
+/** Sigla + número impressos na carta (ex.: "CSV10C 280/222") → a carta na MYP, que tem coleções que a TCGdex não tem (chinesas etc.). */
+async function mypByPrinted(typed: string): Promise<(FoundCard & { edition: string })[]> {
+  const t = typed.replace(/\b(PT|EN|ES|FR|DE|IT|BR)\b/gi, " ").trim().replace(/\s+/g, " ");
+  const m = t.match(/^([a-z][a-z0-9]{1,7})[\s-]+(\d{1,4})(?:\s*\/\s*(\d{1,4}))?$/i) ?? t.match(/^([a-z]{2,6})(\d{1,4})(?:\/(\d{1,4}))?$/i);
+  if (!m) return [];
+  const [, code, n, tot] = m;
+  const p3 = (x: string) => x.replace(/^0+(?=\d)/, "").padStart(3, "0");
+  const tries = [...new Set(tot ? [`${p3(n)}/${p3(tot)}`, `${n}/${tot}`] : [p3(n), n])];
+  for (const x of tries) {
+    const c = await mypByCode(`pokemon_${code.toLowerCase()}_${x}`);
+    if (c?.imageUrl) return [mypToFound(c)];
+  }
+  return [];
 }
 
 /** Busca na MYP pelo nome (aba "Nome"). */

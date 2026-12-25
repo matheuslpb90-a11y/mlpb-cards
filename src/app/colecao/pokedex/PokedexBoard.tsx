@@ -97,6 +97,8 @@ export function PokedexBoard({ logged, sets, aliases, initial, initialPicks }: {
         findCardsAction(mode === "numero" ? { setId: setId || undefined, number } : { name }),
         mode === "nome" ? mypNameAction(name).catch(() => ({ cards: [] })) : Promise.resolve({ cards: [] }),
       ]);
+      const fromMyp = (r.cards ?? []).filter((c) => (c as { edition?: string }).edition);
+      if (fromMyp.length) setEditions((e) => ({ ...e, ...Object.fromEntries(fromMyp.map((c) => [c.setId, `MYP · ${(c as { edition?: string }).edition}`])) }));
       if (m.cards.length) {
         setEditions((e) => ({ ...e, ...Object.fromEntries(m.cards.map((c) => [c.setId, `MYP · ${c.edition ?? ""}`])) }));
         const seen = new Set((r.cards ?? []).map((c) => c.cardId));

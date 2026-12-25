@@ -84,6 +84,15 @@ const map = (p: Produto): MypCard => ({
 });
 
 /** Busca cartas Pokémon pelo nome exato (português ou inglês). */
+/** Carta pelo código da MYP (ex.: "pokemon_csv10c_280/222"); null se não existir. */
+export async function mypByCode(code: string): Promise<MypCard | null> {
+  try {
+    return map(await call<Produto>(`/pokemon/precos/${Buffer.from(code).toString("base64")}`));
+  } catch {
+    return null;
+  }
+}
+
 export async function mypSearch(name: string): Promise<MypCard[]> {
   const r = await call<{ cards?: Produto[] }>(`/pokemon/carta/${encodeURIComponent(name.trim())}`);
   return (r.cards ?? []).map(map);
