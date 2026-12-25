@@ -114,7 +114,8 @@ function mypToFound(c: MypCard) {
 /** Sigla + número impressos na carta (ex.: "CSV10C 280/222") → a carta na MYP, que tem coleções que a TCGdex não tem (chinesas etc.). */
 async function mypByPrinted(typed: string): Promise<(FoundCard & { edition: string })[]> {
   const t = typed.replace(/\b(PT|EN|ES|FR|DE|IT|BR)\b/gi, " ").trim().replace(/\s+/g, " ");
-  const m = t.match(/^([a-z][a-z0-9]{1,7})[\s-]+(\d{1,4})(?:\s*\/\s*(\d{1,4}))?$/i) ?? t.match(/^([a-z]{2,6})(\d{1,4})(?:\/(\d{1,4}))?$/i);
+  // "CSV10C 226/222", "151C 187/151", ou colado: "csv10c226/222", "mez020/019" (a sigla termina em letra)
+  const m = t.match(/^((?=[a-z0-9]*[a-z])[a-z0-9]{2,8})[\s-]+(\d{1,4})(?:\s*\/\s*(\d{1,4}))?$/i) ?? t.match(/^([a-z0-9]{0,6}[a-z])(\d{1,4})(?:\s*\/\s*(\d{1,4}))?$/i);
   if (!m) return [];
   const [, code, n, tot] = m;
   const p3 = (x: string) => x.replace(/^0+(?=\d)/, "").padStart(3, "0");

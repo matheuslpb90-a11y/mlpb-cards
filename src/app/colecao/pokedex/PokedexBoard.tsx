@@ -105,7 +105,17 @@ export function PokedexBoard({ logged, sets, aliases, initial, initialPicks }: {
         r.cards = [...(r.cards ?? []), ...m.cards.filter((c) => !seen.has(c.cardId))];
         if (r.error) delete r.error;
       }
-      if (r.error) setMsg(`${r.error} Se for uma coleção que a busca não tem, use “Cadastrar manualmente” logo abaixo.`);
+      if (r.error) {
+        if (mode === "numero") {
+          // não está em nenhuma base: abre o cadastro manual já com a sigla e o número
+          const t = number.trim().replace(/\s+/g, " ");
+          const m = t.match(/^((?=[a-z0-9]*[a-z])[a-z0-9]{2,8})[ -]+(\d{1,4}(?: ?\/ ?\d{1,4})?)$/i) ?? t.match(/^([a-z0-9]{0,6}[a-z])(\d{1,4}(?: ?\/ ?\d{1,4})?)$/i);
+          setManual(true);
+          setMSet(m ? m[1].toUpperCase() : setId ? "" : setQuery);
+          setMNum(m ? m[2] : t);
+          setMsg("Essa carta não está nas bases de cartas. Escolha o Pokémon no cadastro manual abaixo (a sigla e o número já estão preenchidos) e toque em Adicionar.");
+        } else setMsg(`${r.error} Se for uma coleção que a busca não tem, use “Cadastrar manualmente” logo abaixo.`);
+      }
       else {
         setFound(r.cards ?? []);
         if ((r.cards?.length ?? 0) >= 60) setMsg("Muitas cartas com esse número. Digite também o total (ex.: 025/165) ou escolha a coleção.");
