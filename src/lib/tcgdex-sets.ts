@@ -76,3 +76,27 @@ export async function cardRarity(tcgdexId: string, lang: "pt" | "en" = "pt") {
   if (lang === "pt") return cardRarity(tcgdexId, "en");
   return "";
 }
+
+export type FoundCard = { cardId: string; setId: string; number: string; name: string; image: string };
+const setOf = (cardId: string) => cardId.slice(0, cardId.lastIndexOf("-"));
+
+/** Cartas de todas as coleções pelo nome (ex.: "charizard"), até 60. */
+export async function searchCardsByName(name: string): Promise<FoundCard[]> {
+  const q = name.trim().slice(0, 40);
+  if (q.length < 2) return [];
+  const list = await get<{ id: string; localId: string; name: string; image?: string }[]>(
+    `/en/cards?name=${encodeURIComponent(q)}&pagination:page=1&pagination:itemsPerPage=60`,
+    3600,
+  );
+  return list.map((c) => ({ cardId: c.id, setId: setOf(c.id), number: c.localId, name: c.name, image: c.image ? `${c.image}/low.webp` : "" }));
+}
+
+/** Uma carta pela coleção e pelo número impresso ("25", "025/165", "TG05"). */
+export async function findCardByNumber(setId: string, typed: string): Promise<FoundCard | null> {
+  const n = typed.split("/")[0].trim().toUpperCase();
+  if (!n) return null;
+  const s = await getSet(setId);
+  const num = /^\d+$/.test(n) ? Number(n) : NaN;
+  const c = s.cards.find((x) => (Number.isFinite(num) && /^\d+$/.test(x.localId) ? Number(x.localId) === num : x.localId.toUpperCase() === n));
+  return c ? { cardId: c.tcgdexId, setId: s.id, number: c.number, name: c.name, image: c.image } : null;
+}

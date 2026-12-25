@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { findCardByNumber, searchCardsByName, type FoundCard } from "@/lib/tcgdex-sets";
 
 type CardRef = { setId: string; cardId: string; number: string; name: string; image: string };
 
@@ -45,4 +46,44 @@ export async function setManyAction(cards: CardRef[], have: boolean) {
   );
   await db.collectionEntry.updateMany({ where: { userId: user.id, cardId: { in: list.map((c) => c.cardId) }, qty: 0 }, data: { qty: 1 } });
   return { ok: true };
+}
+
+
+/** Busca carta para cadastrar na Pokédex: por coleção + número, ou por nome. */
+export async function findCardsAction(q: { setId?: string; number?: string; name?: string }): Promise<{ cards?: FoundCard[]; error?: string }> {
+  try {
+    if (q.setId && q.number) {
+      if (!/^[\w.-]{1,40}$/.test(q.setId)) return { error: "Coleção inválida." };
+      const c = await findCardByNumber(q.setId, q.number.slice(0, 20));
+      return c ? { cards: [c] } : { error: `Não achei a carta nº ${q.number} nessa coleção.` };
+    }
+    if (q.name) {
+      const cards = await searchCardsByName(q.name);
+      return cards.length ? { cards } : { error: "Nenhuma carta com esse nome." };
+    }
+    return { error: "Escolha a coleção e o número, ou digite o nome." };
+  } catch {
+    return { error: "Não consegui buscar agora. Tente de novo em instantes." };
+  }
+}
+
+/** Soma (+1) ou tira (-1) uma unidade da carta na coleção. Devolve a quantidade nova. */
+export async function bumpCardAction(card: CardRef, delta: 1 | -1): Promise<{ qty?: number; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Entre na sua conta para salvar sua Pokédex." };
+  if (!/^[\w.-]{1,40}$/.test(card.setId) || !/^[\w.-]{1,60}$/.test(card.cardId)) return { error: "Carta inválida." };
+  const cur = await db.collectionEntry.findUnique({ where: { userId_cardId: { userId: user.id, cardId: card.cardId } } });
+  const qty = Math.max(0, Math.min(999, (cur?.qty ?? 0) + delta));
+  if (!cur && qty === 0) return { qty: 0 };
+  if (qty === 0 && !cur?.wish) {
+    await db.collectionEntry.deleteMany({ where: { userId: user.id, cardId: card.cardId } });
+    return { qty: 0 };
+  }
+  const data = { qty, number: card.number.slice(0, 20), name: card.name.slice(0, 80), image: card.image.slice(0, 300), setId: card.setId };
+  await db.collectionEntry.upsert({
+    where: { userId_cardId: { userId: user.id, cardId: card.cardId } },
+    create: { userId: user.id, cardId: card.cardId, ...data },
+    update: data,
+  });
+  return { qty };
 }

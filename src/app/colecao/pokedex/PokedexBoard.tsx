@@ -1,0 +1,242 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element */
+import Link from "next/link";
+import { useMemo, useRef, useState, useTransition } from "react";
+import NAMES from "@/data/pokemon-names.json";
+import { dexFromName } from "@/lib/pokedex/match";
+import type { FoundCard } from "@/lib/tcgdex-sets";
+import { bumpCardAction, findCardsAction } from "../actions";
+
+type SetInfo = { id: string; name: string; nameEn: string; code: string };
+type Entry = { cardId: string; setId: string; number: string; name: string; image: string; qty: number };
+
+const TOTAL = (NAMES as string[]).length;
+const sprite = (dex: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dex}.png`;
+const GENS: [string, number, number][] = [
+  ["Todas", 1, TOTAL], ["Kanto", 1, 151], ["Johto", 152, 251], ["Hoenn", 252, 386], ["Sinnoh", 387, 493], ["Unova", 494, 649],
+  ["Kalos", 650, 721], ["Alola", 722, 809], ["Galar", 810, 905], ["Paldea", 906, TOTAL],
+];
+const pad = (n: number) => String(n).padStart(4, "0");
+
+export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boolean; sets: SetInfo[]; aliases: Record<string, number[]>; initial: Entry[] }) {
+  const [entries, setEntries] = useState<Entry[]>(initial);
+  const [gen, setGen] = useState(0);
+  const [show, setShow] = useState<"todos" | "tenho" | "faltam">("todos");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState<number | null>(null);
+
+  // cadastro rápido
+  const [mode, setMode] = useState<"numero" | "nome">("numero");
+  const [setQuery, setSetQuery] = useState("");
+  const [setId, setSetId] = useState("");
+  const [number, setNumber] = useState("");
+  const [name, setName] = useState("");
+  const [found, setFound] = useState<FoundCard[]>([]);
+  const [msg, setMsg] = useState("");
+  const [pending, start] = useTransition();
+  const numRef = useRef<HTMLInputElement>(null);
+
+  const setName_ = useMemo(() => new Map(sets.map((s) => [s.id, s.name])), [sets]);
+  const byDex = useMemo(() => {
+    const m = new Map<number, Entry[]>();
+    for (const e of entries) for (const d of dexFromName(e.name, aliases)) m.set(d, [...(m.get(d) ?? []), e]);
+    return m;
+  }, [entries, aliases]);
+  const qtyOf = (cardId: string) => entries.find((e) => e.cardId === cardId)?.qty ?? 0;
+
+  const [, from, to] = GENS[gen];
+  const range = useMemo(() => Array.from({ length: to - from + 1 }, (_, i) => from + i), [from, to]);
+  const haveInRange = range.filter((d) => byDex.has(d)).length;
+  const shown = range.filter((d) => {
+    const t = q.trim().toLowerCase();
+    if (t && !(NAMES as string[])[d - 1].toLowerCase().includes(t) && String(d) !== t.replace(/^#?0*/, "")) return false;
+    if (show === "tenho") return byDex.has(d);
+    if (show === "faltam") return !byDex.has(d);
+    return true;
+  });
+
+  const setMatches = useMemo(() => {
+    const t = setQuery.trim().toLowerCase();
+    if (!t || setName_.get(setId) === setQuery) return [];
+    return sets.filter((s) => s.code.toLowerCase() === t || `${s.name} ${s.nameEn} ${s.id} ${s.code}`.toLowerCase().includes(t)).slice(0, 8);
+  }, [sets, setQuery, setId, setName_]);
+
+  function search() {
+    setMsg("");
+    setFound([]);
+    start(async () => {
+      const r = await findCardsAction(mode === "numero" ? { setId, number } : { name });
+      if (r.error) setMsg(r.error);
+      else setFound(r.cards ?? []);
+    });
+  }
+  function bump(c: FoundCard | Entry, delta: 1 | -1) {
+    if (!logged) return setMsg("Entre na sua conta para salvar sua Pokédex (é grátis).");
+    start(async () => {
+      const r = await bumpCardAction({ setId: c.setId, cardId: c.cardId, number: c.number, name: c.name, image: c.image }, delta);
+      if (r.error) return setMsg(r.error);
+      const qty = r.qty ?? 0;
+      setEntries((list) => {
+        const rest = list.filter((e) => e.cardId !== c.cardId);
+        return qty > 0 ? [...rest, { cardId: c.cardId, setId: c.setId, number: c.number, name: c.name, image: c.image, qty }] : rest;
+      });
+      if (delta === 1) {
+        setMsg(`✅ ${c.name} (${c.number}) adicionada. Agora você tem ${qty}.`);
+        if (mode === "numero") {
+          setFound([]);
+          setNumber("");
+          numRef.current?.focus();
+        }
+      }
+    });
+  }
+
+  const status = (c: FoundCard) => {
+    const dex = dexFromName(c.name, aliases);
+    const same = qtyOf(c.cardId);
+    if (same) return <p className="text-sm font-semibold text-amber-600">⚠️ Você já tem esta carta ({same}x).</p>;
+    if (!dex.length) return <p className="text-sm text-slate-500">Carta sem Pokémon (treinador/energia).</p>;
+    const had = dex.filter((d) => byDex.has(d));
+    return had.length ? (
+      <p className="text-sm font-semibold text-amber-600">⚠️ Você já tem {had.map((d) => (NAMES as string[])[d - 1]).join(" e ")} na Pokédex ({had.reduce((s, d) => s + (byDex.get(d)?.length ?? 0), 0)} carta(s)).</p>
+    ) : (
+      <p className="text-sm font-semibold text-green-600">🆕 Pokémon novo na sua Pokédex!</p>
+    );
+  };
+
+  const openCards = open ? byDex.get(open) ?? [] : [];
+
+  return (
+    <div className="space-y-5">
+      <section className="card space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">➕ Cadastrar carta</h2>
+          <div className="flex gap-1 text-sm">
+            {(["numero", "nome"] as const).map((m) => (
+              <button key={m} type="button" onClick={() => { setMode(m); setFound([]); setMsg(""); }} className={`rounded-full px-3 py-1 ${mode === m ? "bg-brand text-white" : "bg-slate-100"}`}>
+                {m === "numero" ? "Coleção + número" : "Nome"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); search(); }}>
+          {mode === "numero" ? (
+            <>
+              <div className="relative min-w-[220px] flex-1">
+                <input className="input w-full" placeholder="Coleção (nome ou sigla: 151, SVI, PAF…)" value={setQuery} onChange={(e) => { setSetQuery(e.target.value); setSetId(""); }} />
+                {setMatches.length > 0 && (
+                  <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border bg-white shadow-lg">
+                    {setMatches.map((s) => (
+                      <li key={s.id}>
+                        <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setSetId(s.id); setSetQuery(s.name); numRef.current?.focus(); }}>
+                          {s.name} {s.code && <span className="text-xs text-slate-500">({s.code})</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <input ref={numRef} className="input w-32" placeholder="Nº (ex.: 025)" value={number} onChange={(e) => setNumber(e.target.value)} />
+              <button className="btn-primary" disabled={pending || !setId || !number.trim()}>{pending ? "…" : "Buscar"}</button>
+            </>
+          ) : (
+            <>
+              <input className="input min-w-[220px] flex-1" placeholder="Nome da carta (ex.: Charizard)" value={name} onChange={(e) => setName(e.target.value)} />
+              <button className="btn-primary" disabled={pending || name.trim().length < 2}>{pending ? "…" : "Buscar"}</button>
+            </>
+          )}
+        </form>
+        {mode === "numero" && <p className="text-xs text-slate-500">Dica: escolha a coleção uma vez e vá digitando só os números, um atrás do outro (Enter busca).</p>}
+        {msg && <p className="text-sm">{msg}</p>}
+        {found.length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {found.map((c) => (
+              <div key={c.cardId} className="flex gap-3 rounded-lg border p-2">
+                {c.image ? <img src={c.image} alt={c.name} loading="lazy" className="w-24 rounded" /> : <div className="flex w-24 items-center justify-center rounded bg-slate-100 text-2xl">🃏</div>}
+                <div className="flex flex-1 flex-col gap-1">
+                  <p className="font-bold leading-tight">{c.name}</p>
+                  <p className="text-xs text-slate-500">{setName_.get(c.setId) ?? c.setId} · {c.number}</p>
+                  {status(c)}
+                  <button type="button" autoFocus={found.length === 1} className="btn-primary mt-auto" disabled={pending} onClick={() => bump(c, 1)}>Adicionar</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 className="text-xl font-bold">
+            {GENS[gen][0] === "Todas" ? "Pokédex completa" : GENS[gen][0]}{" "}
+            <span className="text-brand">{haveInRange}/{range.length}</span>{" "}
+            <span className="text-sm font-normal text-slate-500">({Math.round((haveInRange / range.length) * 100)}%)</span>
+          </h2>
+          <div className="flex gap-1 text-sm">
+            {(["todos", "tenho", "faltam"] as const).map((s) => (
+              <button key={s} type="button" onClick={() => setShow(s)} className={`rounded-full px-3 py-1 ${show === s ? "bg-brand text-white" : "bg-slate-100"}`}>
+                {s === "todos" ? "Todos" : s === "tenho" ? "Tenho" : "Faltam"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-gradient-to-r from-brand-amber to-brand" style={{ width: `${(haveInRange / range.length) * 100}%` }} /></div>
+        <div className="flex flex-wrap gap-1 text-xs">
+          {GENS.map(([g], i) => (
+            <button key={g} type="button" onClick={() => setGen(i)} className={`rounded-full px-3 py-1 ${gen === i ? "bg-slate-800 text-white" : "bg-slate-100"}`}>{g}</button>
+          ))}
+        </div>
+        <input className="input" placeholder="🔎 Buscar Pokémon pelo nome ou número" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
+          {shown.map((d) => {
+            const n = byDex.get(d)?.length ?? 0;
+            return (
+              <button key={d} type="button" onClick={() => setOpen(d)} className={`relative flex flex-col items-center rounded-lg border p-1 text-center ${n ? "border-brand bg-brand/15" : "bg-slate-50"}`}>
+                {n > 0 && <span className="absolute right-1 top-1 rounded-full bg-brand px-1.5 text-[10px] font-bold text-white">{n}</span>}
+                <img src={sprite(d)} alt="" loading="lazy" width={72} height={72} className={n ? "" : "opacity-30 grayscale"} />
+                <span className="text-[10px] text-slate-500">#{pad(d)}</span>
+                <span className="w-full truncate text-xs font-semibold">{(NAMES as string[])[d - 1]}</span>
+              </button>
+            );
+          })}
+        </div>
+        {!shown.length && <p className="text-center text-sm text-slate-500">Nenhum Pokémon aqui.</p>}
+      </section>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setOpen(null)}>
+          <div className="card max-h-[85vh] w-full max-w-lg space-y-3 overflow-auto p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3">
+              <img src={sprite(open)} alt="" width={72} height={72} />
+              <div className="flex-1">
+                <p className="text-xs text-slate-500">#{pad(open)}</p>
+                <p className="text-xl font-black">{(NAMES as string[])[open - 1]}</p>
+                <p className="text-sm">{openCards.length ? `✅ Você tem ${openCards.length} carta(s) dele` : "Ainda falta na sua Pokédex"}</p>
+              </div>
+              <button type="button" className="text-2xl text-slate-400" onClick={() => setOpen(null)} aria-label="Fechar">×</button>
+            </div>
+            {openCards.map((e) => (
+              <div key={e.cardId} className="flex items-center gap-3 rounded-lg border p-2">
+                {e.image ? <img src={e.image} alt="" loading="lazy" className="w-14 rounded" /> : <span className="text-2xl">🃏</span>}
+                <div className="flex-1 text-sm">
+                  <p className="font-semibold">{e.name}</p>
+                  <p className="text-xs text-slate-500">{setName_.get(e.setId) ?? e.setId} · {e.number}</p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button type="button" className="h-8 w-8 rounded-full bg-slate-100" disabled={pending} onClick={() => bump(e, -1)} aria-label="Tirar uma">−</button>
+                  <span className="w-6 text-center font-bold">{e.qty}</span>
+                  <button type="button" className="h-8 w-8 rounded-full bg-slate-100" disabled={pending} onClick={() => bump(e, 1)} aria-label="Somar uma">+</button>
+                </div>
+              </div>
+            ))}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-outline" onClick={() => { setMode("nome"); setName((NAMES as string[])[open - 1]); setOpen(null); setFound([]); window.scrollTo({ top: 0, behavior: "smooth" }); }}>➕ Cadastrar carta dele</button>
+              <Link href={`/catalogo?tipo=cartas&q=${encodeURIComponent((NAMES as string[])[open - 1])}`} className="btn-primary">🛒 Ver na loja</Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

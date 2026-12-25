@@ -10,6 +10,9 @@ import { languageFlag } from "@/lib/catalog";
 import { formatBRL } from "@/lib/money";
 import { siteUrl } from "@/lib/orders";
 import { Offers } from "./Offers";
+import { getCurrentUser } from "@/lib/auth";
+import { aliases } from "@/lib/pokedex";
+import { dexFromName, pokemonName } from "@/lib/pokedex/match";
 
 export const dynamic = "force-dynamic";
 
@@ -143,6 +146,18 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
   });
   const available = variants.filter((v) => v.stock > 0);
 
+  // Minha Pokédex: avisa se o cliente já tem esse Pokémon (para não comprar repetida)
+  let dexNote: { name: string; count: number }[] = [];
+  const user = await getCurrentUser();
+  if (user) {
+    const al = await aliases().catch(() => ({}));
+    const dex = dexFromName(c.name, al);
+    if (dex.length) {
+      const mine = await db.collectionEntry.findMany({ where: { userId: user.id, qty: { gt: 0 } }, select: { name: true } });
+      dexNote = dex.map((d) => ({ name: pokemonName(d), count: mine.filter((m) => dexFromName(m.name, al).includes(d)).length }));
+    }
+  }
+
   return (
     <div className="card grid overflow-hidden md:grid-cols-[minmax(260px,400px)_1fr]">
       <JsonLd data={productJsonLd(c, variants)} />
@@ -161,6 +176,12 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
             {c.setName}{c.rarity ? ` · ${c.rarity}` : ""}{c.game ? ` · ${c.game}` : ""}
           </p>
         </div>
+        {dexNote.length > 0 && (
+          <Link href="/colecao/pokedex" className={`block rounded-lg border p-3 text-sm ${dexNote.every((n) => n.count) ? "border-amber-400 bg-amber-50 text-amber-800" : "border-green-400 bg-green-50 text-green-800"}`}>
+            {dexNote.map((n) => (n.count ? `⚠️ Você já tem ${n.name} na sua Pokédex (${n.count} carta${n.count > 1 ? "s" : ""}).` : `🆕 ${n.name} ainda falta na sua Pokédex!`)).join(" ")}{" "}
+            <span className="underline">Ver minha Pokédex</span>
+          </Link>
+        )}
         <Offers
           initialId={c.id}
           offers={variants.map((v) => ({

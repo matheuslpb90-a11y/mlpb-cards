@@ -1,0 +1,45 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { listSets } from "@/lib/tcgdex-sets";
+import { aliases } from "@/lib/pokedex";
+import { PokedexBoard } from "./PokedexBoard";
+
+export const dynamic = "force-dynamic";
+export const metadata = {
+  title: "Minha Pokédex — catalogue suas cartas Pokémon | MLPB Cards",
+  description: "Monte sua Pokédex completa de cartas: marque os Pokémon que você já tem pelo número da carta e coleção, veja o que falta e não compre repetida.",
+};
+
+export default async function MyPokedexPage() {
+  const user = await getCurrentUser();
+  const [sets, al, entries] = await Promise.all([
+    listSets().catch(() => []),
+    aliases().catch(() => ({})),
+    user ? db.collectionEntry.findMany({ where: { userId: user.id, qty: { gt: 0 } }, select: { cardId: true, setId: true, number: true, name: true, image: true, qty: true } }) : Promise.resolve([]),
+  ]);
+  return (
+    <div className="space-y-5">
+      <Link href="/colecao" className="text-sm text-brand hover:underline">← Minha coleção</Link>
+      <div>
+        <h1 className="text-3xl font-black">📕 Minha Pokédex</h1>
+        <p className="text-slate-600">Cadastre as cartas que você já tem (pela coleção e número, ou pelo nome) e veja quais Pokémon faltam para completar. Antes de comprar, confira aqui para não levar repetida.</p>
+      </div>
+      {!user && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 border-brand/50 p-5">
+          <p>Para salvar sua Pokédex, entre ou crie sua conta (é grátis).</p>
+          <div className="flex gap-2">
+            <Link href="/entrar?next=/colecao/pokedex" className="btn-primary">Entrar</Link>
+            <Link href="/cadastro?next=/colecao/pokedex" className="btn-outline">Criar conta</Link>
+          </div>
+        </div>
+      )}
+      <PokedexBoard
+        logged={Boolean(user)}
+        sets={sets.map((s) => ({ id: s.id, name: s.namePt || s.nameEn, nameEn: s.nameEn, code: s.code }))}
+        aliases={al}
+        initial={entries}
+      />
+    </div>
+  );
+}

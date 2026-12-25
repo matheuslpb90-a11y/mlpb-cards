@@ -29,6 +29,15 @@ export default async function CollectionHome() {
         <p className="text-slate-600">Catalogue suas cartas Pokémon de <strong>todas as coleções</strong>, veja quanto falta para completar e monte sua lista de desejos. Grátis.</p>
       </div>
 
+      <Link href="/colecao/pokedex" className="card flex items-center gap-4 border-brand/50 p-4 hover:border-brand">
+        <span className="text-4xl">📕</span>
+        <div className="flex-1">
+          <p className="font-bold">Minha Pokédex</p>
+          <p className="text-sm text-slate-600">Cadastre suas cartas pelo número e coleção e veja quais dos 1025 Pokémon faltam. Evita comprar repetida.</p>
+        </div>
+        <span className="text-brand">→</span>
+      </Link>
+
       {!user && (
         <div className="card flex flex-wrap items-center justify-between gap-3 border-brand/50 p-5">
           <p>Para salvar sua coleção, entre ou crie sua conta (é grátis). Você pode navegar pelas coleções mesmo sem conta.</p>
