@@ -6,7 +6,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import NAMES from "@/data/pokemon-names.json";
 import { dexFromName } from "@/lib/pokedex/match";
 import type { FoundCard } from "@/lib/tcgdex-sets";
-import { bumpCardAction, findCardsAction } from "../actions";
+import { bumpCardAction, findCardsAction, mypMatchAction, mypNameAction } from "../actions";
 
 type SetInfo = { id: string; name: string; nameEn: string; code: string };
 type Entry = { cardId: string; setId: string; number: string; name: string; image: string; qty: number };
@@ -34,7 +34,8 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
   const [setId, setSetId] = useState("");
   const [number, setNumber] = useState("");
   const [name, setName] = useState("");
-  const [found, setFound] = useState<FoundCard[]>([]);
+  const [found, setFound] = useState<(FoundCard & { edition?: string })[]>([]);
+  const [editions, setEditions] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const numRef = useRef<HTMLInputElement>(null);
@@ -47,7 +48,15 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
     if (!dex) return setMsg("Escolha o Pokémon na lista (nome em inglês, ex.: Tinkatink).");
     if (!clean(mSet) || !clean(mNum)) return setMsg("Preencha a sigla da coleção e o número da carta.");
     const name = (NAMES as string[])[dex - 1];
-    bump({ cardId: `man-${dex}-${clean(mSet)}-${clean(mNum)}`, setId: `man-${clean(mSet)}`, number: mNum.trim().slice(0, 20), name, image: artwork(dex) }, 1);
+    const set = mSet, num = mNum;
+    start(async () => {
+      // tenta achar a carta de verdade na MYP (foto real); se não achar, usa a arte do Pokémon
+      const m = await mypMatchAction({ dex, set, number: num }).catch(() => ({ card: undefined }));
+      if (m.card) {
+        setEditions((e) => ({ ...e, [m.card!.setId]: `MYP · ${m.card!.edition ?? set}` }));
+        bump(m.card, 1);
+      } else bump({ cardId: `man-${dex}-${clean(set)}-${clean(num)}`, setId: `man-${clean(set)}`, number: num.trim().slice(0, 20), name, image: artwork(dex) }, 1);
+    });
     setManual(false);
     setMPoke("");
     setMNum("");
@@ -82,7 +91,16 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
     setMsg("");
     setFound([]);
     start(async () => {
-      const r = await findCardsAction(mode === "numero" ? { setId: setId || undefined, number } : { name });
+      const [r, m] = await Promise.all([
+        findCardsAction(mode === "numero" ? { setId: setId || undefined, number } : { name }),
+        mode === "nome" ? mypNameAction(name).catch(() => ({ cards: [] })) : Promise.resolve({ cards: [] }),
+      ]);
+      if (m.cards.length) {
+        setEditions((e) => ({ ...e, ...Object.fromEntries(m.cards.map((c) => [c.setId, `MYP · ${c.edition ?? ""}`])) }));
+        const seen = new Set((r.cards ?? []).map((c) => c.cardId));
+        r.cards = [...(r.cards ?? []), ...m.cards.filter((c) => !seen.has(c.cardId))];
+        if (r.error) delete r.error;
+      }
       if (r.error) setMsg(`${r.error} Se for uma coleção que a busca não tem, use “Cadastrar manualmente” logo abaixo.`);
       else {
         setFound(r.cards ?? []);
@@ -174,7 +192,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
           </button>
           {manual && (
             <div className="mt-2 space-y-2 rounded-lg border p-3">
-              <p className="text-xs text-slate-500">Para cartas que a busca não encontra (ex.: coleções chinesas CSV1C, CSV3C…). Não sabe o nome do Pokémon em inglês? Toque nele na Pokédex abaixo e use “Cadastrar manual”. Conta na Pokédex do mesmo jeito; a foto será a arte do Pokémon.</p>
+              <p className="text-xs text-slate-500">Para cartas que a busca não encontra (ex.: coleções chinesas CSV1C, CSV3C…). Não sabe o nome do Pokémon em inglês? Toque nele na Pokédex abaixo e use “Cadastrar manual”. O site procura a carta na MYP Cards para usar a foto real; se não achar, usa a arte do Pokémon. Conta na Pokédex do mesmo jeito.</p>
               <div className="flex flex-wrap gap-2">
                 <input className="input min-w-[180px] flex-1" list="dex-names" placeholder="Pokémon (ex.: Tinkatink)" value={mPoke} onChange={(e) => setMPoke(e.target.value)} />
                 <input className="input w-32" placeholder="Sigla (ex.: CSV1C)" value={mSet} onChange={(e) => setMSet(e.target.value)} />
@@ -192,7 +210,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
                 {c.image ? <img src={c.image} alt={c.name} loading="lazy" className="w-24 rounded" /> : <div className="flex w-24 items-center justify-center rounded bg-slate-100 text-2xl">🃏</div>}
                 <div className="flex flex-1 flex-col gap-1">
                   <p className="font-bold leading-tight">{c.name}</p>
-                  <p className="text-xs text-slate-500">{setName_.get(c.setId) ?? c.setId.replace(/^man-/, "")} · {c.number}</p>
+                  <p className="text-xs text-slate-500">{setName_.get(c.setId) ?? editions[c.setId] ?? c.setId.replace(/^(man|myp)-/, "")} · {c.number}</p>
                   {status(c)}
                   <button type="button" autoFocus={found.length === 1} className="btn-primary mt-auto" disabled={pending} onClick={() => bump(c, 1)}>Adicionar</button>
                 </div>
@@ -257,7 +275,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
                 {e.image ? <img src={e.image} alt="" loading="lazy" className="w-14 rounded" /> : <span className="text-2xl">🃏</span>}
                 <div className="flex-1 text-sm">
                   <p className="font-semibold">{e.name}</p>
-                  <p className="text-xs text-slate-500">{setName_.get(e.setId) ?? e.setId.replace(/^man-/, "")} · {e.number}</p>
+                  <p className="text-xs text-slate-500">{setName_.get(e.setId) ?? editions[e.setId] ?? e.setId.replace(/^(man|myp)-/, "")} · {e.number}</p>
                 </div>
                 <div className="flex items-center gap-1">
                   <button type="button" className="h-8 w-8 rounded-full bg-slate-100" disabled={pending} onClick={() => bump(e, -1)} aria-label="Tirar uma">−</button>

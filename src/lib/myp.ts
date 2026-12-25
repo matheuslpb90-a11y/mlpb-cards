@@ -36,6 +36,8 @@ export type MypCard = {
   avgCents: number | null; // média ponderada
   prices: { language: string; printing: string; cents: number }[];
   link: string;
+  code: string; // código bruto da MYP, ex.: "pokemon_m6a_036/103"
+  editionCode: string;
 };
 
 const toCents = (v: string | null | undefined) => {
@@ -77,6 +79,8 @@ const map = (p: Produto): MypCard => ({
   avgCents: toCents(p.avg_price),
   prices: (p.prices ?? []).map((x) => ({ language: x.language, printing: x.printing, cents: toCents(x.min_price) ?? 0 })),
   link: p.link,
+  code: p.card_code || "",
+  editionCode: p.edition_code || "",
 });
 
 /** Busca cartas Pokémon pelo nome exato (português ou inglês). */

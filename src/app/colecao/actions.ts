@@ -2,6 +2,8 @@
 
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { mypSearch } from "@/lib/myp";
+import { dexFromName, pokemonName } from "@/lib/pokedex/match";
 import { findCardByNumber, searchCardsByName, searchCardsByNumber, type FoundCard } from "@/lib/tcgdex-sets";
 
 type CardRef = { setId: string; cardId: string; number: string; name: string; image: string };
@@ -90,4 +92,38 @@ export async function bumpCardAction(card: CardRef, delta: 1 | -1): Promise<{ qt
     update: data,
   });
   return { qty };
+}
+
+
+const numKey = (n: string) => (n.split("/")[0].match(/(\d+)/)?.[1] ?? n).replace(/^0+/, "").toUpperCase();
+const slug = (v: string) => v.toUpperCase().replace(/\//g, "_").replace(/[^\w.]/g, "").slice(0, 24);
+
+/** Cartas da MYP Cards pelo nome do Pokémon (inclui impressões asiáticas). Só nome, coleção, número e foto. */
+async function mypCards(name: string): Promise<FoundCard[]> {
+  const list = await mypSearch(name).catch(() => []);
+  return list
+    .filter((c) => c.imageUrl)
+    .map((c) => {
+      const ed = c.editionCode || c.code.split("_")[1] || "MYP";
+      const dex = dexFromName(c.nameEn || c.name)[0];
+      return { cardId: `myp-${c.id}`, setId: `myp-${slug(ed)}`, number: c.number, name: dex ? pokemonName(dex) + (c.nameEn && c.nameEn !== pokemonName(dex) ? ` (${c.nameEn})` : "") : c.nameEn || c.name, image: c.imageUrl, edition: c.setName } as FoundCard & { edition: string };
+    });
+}
+
+/** Busca na MYP pelo nome (aba "Nome"). */
+export async function mypNameAction(name: string): Promise<{ cards: (FoundCard & { edition?: string })[] }> {
+  const q = name.trim().slice(0, 40);
+  if (q.length < 2) return { cards: [] };
+  return { cards: (await mypCards(q)).slice(0, 60) };
+}
+
+/** Cadastro manual: tenta achar a carta na MYP (Pokémon + sigla + número) para usar a foto real. */
+export async function mypMatchAction(q: { dex: number; set: string; number: string }): Promise<{ card?: FoundCard & { edition?: string } }> {
+  if (!Number.isInteger(q.dex) || q.dex < 1 || q.dex > 1025) return {};
+  const cards = (await mypCards(pokemonName(q.dex))) as (FoundCard & { edition?: string })[];
+  const n = numKey(q.number);
+  const set = slug(q.set).toLowerCase();
+  const same = cards.filter((c) => numKey(c.number) === n);
+  const best = same.find((c) => set && c.setId.toLowerCase().includes(set)) ?? (same.length === 1 ? same[0] : undefined);
+  return best ? { card: best } : {};
 }
