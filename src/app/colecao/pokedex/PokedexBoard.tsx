@@ -18,6 +18,8 @@ const GENS: [string, number, number][] = [
   ["Kalos", 650, 721], ["Alola", 722, 809], ["Galar", 810, 905], ["Paldea", 906, TOTAL],
 ];
 const pad = (n: number) => String(n).padStart(4, "0");
+const artwork = (dex: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png`;
+const clean = (v: string) => v.trim().toUpperCase().replace(/\//g, "_").replace(/[^\w.]/g, "").slice(0, 16);
 
 export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boolean; sets: SetInfo[]; aliases: Record<string, number[]>; initial: Entry[] }) {
   const [entries, setEntries] = useState<Entry[]>(initial);
@@ -36,6 +38,20 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const numRef = useRef<HTMLInputElement>(null);
+  const [manual, setManual] = useState(false);
+  const [mPoke, setMPoke] = useState("");
+  const [mSet, setMSet] = useState("");
+  const [mNum, setMNum] = useState("");
+  function addManual() {
+    const dex = (NAMES as string[]).findIndex((n) => n.toLowerCase() === mPoke.trim().toLowerCase()) + 1;
+    if (!dex) return setMsg("Escolha o Pokémon na lista (nome em inglês, ex.: Tinkatink).");
+    if (!clean(mSet) || !clean(mNum)) return setMsg("Preencha a sigla da coleção e o número da carta.");
+    const name = (NAMES as string[])[dex - 1];
+    bump({ cardId: `man-${dex}-${clean(mSet)}-${clean(mNum)}`, setId: `man-${clean(mSet)}`, number: mNum.trim().slice(0, 20), name, image: artwork(dex) }, 1);
+    setManual(false);
+    setMPoke("");
+    setMNum("");
+  }
 
   const setName_ = useMemo(() => new Map(sets.map((s) => [s.id, s.name])), [sets]);
   const byDex = useMemo(() => {
@@ -67,7 +83,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
     setFound([]);
     start(async () => {
       const r = await findCardsAction(mode === "numero" ? { setId: setId || undefined, number } : { name });
-      if (r.error) setMsg(r.error);
+      if (r.error) setMsg(`${r.error} Se for uma coleção que a busca não tem, use “Cadastrar manualmente” logo abaixo.`);
       else {
         setFound(r.cards ?? []);
         if ((r.cards?.length ?? 0) >= 60) setMsg("Muitas cartas com esse número. Digite também o total (ex.: 025/165) ou escolha a coleção.");
@@ -152,6 +168,23 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
         </form>
         {mode === "numero" && <p className="text-xs text-slate-500">Digite o número impresso na carta (ex.: 078/071). Vale para cartas em qualquer idioma: inglês, português, japonês 🇯🇵, coreano 🇰🇷, chinês 🇹🇼🇨🇳, indonésio e tailandês. Para achar na hora, escreva também a sigla da coleção que vem impressa ao lado do número (ex.: SV2P). A coleção fica escolhida e você segue digitando só os números (Enter busca).</p>}
         {msg && <p className="text-sm">{msg}</p>}
+        <div className="text-sm">
+          <button type="button" className="text-brand underline" onClick={() => { setManual((v) => !v); setMSet(setId ? "" : setQuery); setMNum(number); }}>
+            Não achou sua carta? Cadastrar manualmente
+          </button>
+          {manual && (
+            <div className="mt-2 space-y-2 rounded-lg border p-3">
+              <p className="text-xs text-slate-500">Para cartas que a busca não encontra (ex.: coleções chinesas CSV1C, CSV3C…). Não sabe o nome do Pokémon em inglês? Toque nele na Pokédex abaixo e use “Cadastrar manual”. Conta na Pokédex do mesmo jeito; a foto será a arte do Pokémon.</p>
+              <div className="flex flex-wrap gap-2">
+                <input className="input min-w-[180px] flex-1" list="dex-names" placeholder="Pokémon (ex.: Tinkatink)" value={mPoke} onChange={(e) => setMPoke(e.target.value)} />
+                <input className="input w-32" placeholder="Sigla (ex.: CSV1C)" value={mSet} onChange={(e) => setMSet(e.target.value)} />
+                <input className="input w-32" placeholder="Nº (ex.: 133/127)" value={mNum} onChange={(e) => setMNum(e.target.value)} />
+                <button type="button" className="btn-primary" disabled={pending} onClick={addManual}>Adicionar</button>
+              </div>
+              <datalist id="dex-names">{(NAMES as string[]).map((n) => <option key={n} value={n} />)}</datalist>
+            </div>
+          )}
+        </div>
         {found.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {found.map((c) => (
@@ -159,7 +192,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
                 {c.image ? <img src={c.image} alt={c.name} loading="lazy" className="w-24 rounded" /> : <div className="flex w-24 items-center justify-center rounded bg-slate-100 text-2xl">🃏</div>}
                 <div className="flex flex-1 flex-col gap-1">
                   <p className="font-bold leading-tight">{c.name}</p>
-                  <p className="text-xs text-slate-500">{setName_.get(c.setId) ?? c.setId} · {c.number}</p>
+                  <p className="text-xs text-slate-500">{setName_.get(c.setId) ?? c.setId.replace(/^man-/, "")} · {c.number}</p>
                   {status(c)}
                   <button type="button" autoFocus={found.length === 1} className="btn-primary mt-auto" disabled={pending} onClick={() => bump(c, 1)}>Adicionar</button>
                 </div>
@@ -224,7 +257,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
                 {e.image ? <img src={e.image} alt="" loading="lazy" className="w-14 rounded" /> : <span className="text-2xl">🃏</span>}
                 <div className="flex-1 text-sm">
                   <p className="font-semibold">{e.name}</p>
-                  <p className="text-xs text-slate-500">{setName_.get(e.setId) ?? e.setId} · {e.number}</p>
+                  <p className="text-xs text-slate-500">{setName_.get(e.setId) ?? e.setId.replace(/^man-/, "")} · {e.number}</p>
                 </div>
                 <div className="flex items-center gap-1">
                   <button type="button" className="h-8 w-8 rounded-full bg-slate-100" disabled={pending} onClick={() => bump(e, -1)} aria-label="Tirar uma">−</button>
@@ -235,6 +268,7 @@ export function PokedexBoard({ logged, sets, aliases, initial }: { logged: boole
             ))}
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn-outline" onClick={() => { setMode("nome"); setName((NAMES as string[])[open - 1]); setOpen(null); setFound([]); window.scrollTo({ top: 0, behavior: "smooth" }); }}>➕ Cadastrar carta dele</button>
+              <button type="button" className="btn-outline" onClick={() => { setMode("numero"); setManual(true); setMPoke((NAMES as string[])[open - 1]); setMSet(""); setMNum(""); setOpen(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>✍️ Cadastrar manual (carta chinesa etc.)</button>
               <Link href={`/catalogo?tipo=cartas&q=${encodeURIComponent((NAMES as string[])[open - 1])}`} className="btn-primary">🛒 Ver na loja</Link>
             </div>
           </div>
